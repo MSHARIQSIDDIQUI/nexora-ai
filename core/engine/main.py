@@ -38,3 +38,13 @@ def financial(year: int):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition":"attachment; filename=nexora-financial.xlsx"})
+
+from invoice import invoice_template
+
+@app.get("/v1/invoice/template")
+def invoice(currency: str = "USD"):
+    try:
+        data = invoice_template(currency)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition":"attachment; filename=nexora-invoice.xlsx"})
