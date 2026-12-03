@@ -196,3 +196,12 @@ from website_qa import AuditInput, audit_html
 @app.post("/v1/website/audit")
 def audit_website(source: AuditInput):
     return audit_html(source.html)
+
+from source_bundle import SourceBundle, package_source
+
+@app.post("/v1/projects/package")
+def package_project(bundle: SourceBundle):
+    try:
+        return Response(package_source(bundle),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-project.zip"})
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
