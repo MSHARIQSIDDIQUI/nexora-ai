@@ -1,0 +1,54 @@
+name: UX V2 acceptance
+on:
+  push:
+    branches: [nexora-ux-v2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          cd core/engine
+          pip install -r requirements.txt
+          python -m unittest discover -v
+      - run: |
+          cd core
+          npm install --no-audit --no-fund
+          npm run build
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          (cd engine && python -m uvicorn main:app --host 127.0.0.1 --port 8765) &
+          npm run preview -- --host 127.0.0.1 --port 4173 &
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:4173/
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({headless:true});
+          const page=await browser.newPage({viewport:{width:1440,height:900}});
+          await page.goto('http://127.0.0.1:4173/');
+          const ids=await page.locator('.nx-sidebar a[href^="#"]').evaluateAll(a=>[...new Set(a.map(x=>x.hash.slice(1)))].filter(x=>x!=='overview'));
+          assert.equal(ids.length,24);
+          for(const id of ids){
+            await page.locator('.nx-sidebar a[href="#'+id+'"]').click();
+            await page.locator('#panel-'+id).waitFor({state:'visible'});
+            assert.equal(await page.locator('.nx-tools > section:visible').count(),1);
+          }
+          await page.locator('.nx-top select').selectOption('Soft Ivory');
+          await page.reload();
+          assert.equal(await page.locator('main').getAttribute('data-palette'),'Soft Ivory');
+          await page.setViewportSize({width:390,height:844});
+          await page.locator('.nx-menu').click();
+          await page.locator('.nx-sidebar a[href="#website-studio"]').click();
+          await page.locator('#panel-website-studio').waitFor({state:'visible'});
+          assert.equal(await page.locator('.nx-sidebar').isVisible(),false);
+          await browser.close();
+          JS
