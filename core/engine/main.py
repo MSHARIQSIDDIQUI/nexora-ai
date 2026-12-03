@@ -256,3 +256,8 @@ def demo_cart(body: DemoCartInput):
         return price_cart(body.catalogue,body.selections,**body.options.model_dump(exclude={"lines"}))
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from None
+
+from commerce_export import commerce_export
+@app.get("/v1/commerce/starter")
+def download_commerce_starter():
+    return Response(content=commerce_export(),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-commerce-starter.zip"})
