@@ -5,7 +5,7 @@ from seo_fetch import target, fetch_page
 
 class SEOTests(unittest.TestCase):
     def test_audit(self):
-        result=audit_seo('<html lang="en"><head><title>Example</title><meta name="description" content="Example"><meta name="viewport" content="width=device-width"><link rel="canonical" href="https://example.com/"></head><body><h1>Example</h1><img alt=""></body></html>')
+        result=audit_seo('<html lang="en"><head><title>Example</title><meta name="description" content="Example"><meta name="viewport" content="width=device-width"><link rel="canonical" href="https://example.com/"></head><body><h1>Example</h1><img alt="" width="100" height="100"></body></html>')
         self.assertEqual(result["review_count"],0)
     def test_missing(self):
         result=audit_seo('<img src="x"><meta name="robots" content="noindex">')
@@ -26,3 +26,9 @@ class SEOTests(unittest.TestCase):
     @patch("seo_fetch.retrieve",side_effect=[(None,""),("<h1>Example</h1>","text/html")])
     def test_allowed_mock(self,retrieve_mock,target_mock):
         self.assertEqual(fetch_page("https://example.com/"),"<h1>Example</h1>")
+    def test_advanced(self):
+        result=audit_seo('<a href="#">Link</a><div id="x"></div><div id="x"></div><img alt=""><script src="app.js"></script><script type="application/ld+json">{}</script>')
+        checks={f["check"]:f["status"] for f in result["findings"]}
+        for name in ("Link destinations","Unique element IDs","Image dimensions","Script loading"):
+            self.assertEqual(checks[name],"review")
+        self.assertEqual(result["observations"]["json_ld_blocks"],1)
