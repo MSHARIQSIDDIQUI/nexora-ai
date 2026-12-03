@@ -347,3 +347,11 @@ from crm_export import crm_starter
 @app.get("/v1/crm/starter")
 def crm_starter_download():
     return Response(crm_starter(),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-crm-starter.zip"})
+
+from seo_audit import audit_seo
+class SEOInput(BaseModel):
+    html:str=Field(min_length=1,max_length=500000)
+@app.post("/v1/seo/audit")
+def seo_audit_endpoint(body:SEOInput):
+    try: return audit_seo(body.html)
+    except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc)) from None
