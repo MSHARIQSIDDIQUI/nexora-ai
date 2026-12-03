@@ -1,0 +1,41 @@
+name: Hosted acceptance tests
+on:
+  push:
+    branches: [nexora-core-v0.1]
+    paths: ['Dockerfile', 'core/**', '.github/workflows/hosted-tests.yml']
+permissions:
+  contents: read
+jobs:
+  hosted:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify hosted service
+        run: |
+          set -eu
+          docker build -t nexora-test .
+          PASS=$(openssl rand -hex 24)
+          docker run -d --name nexora-test -p 127.0.0.1:10000:10000 -e NEXORA_HOST_PASSWORD="$PASS" -e NEXORA_TEST_HTTP=1 nexora-test
+          trap 'docker logs nexora-test; docker rm -f nexora-test' EXIT
+          URL=http://127.0.0.1:10000
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS "$URL/health"
+          check() { expected="$1"; shift; actual=$(curl -sS -o /tmp/nexora-response -w '%{http_code}' "$@"); test "$actual" = "$expected"; }
+          check 401 "$URL/"
+          check 401 "$URL/v1/crm/customers"
+          check 401 -u owner:wrong "$URL/"
+          check 200 -u "owner:$PASS" "$URL/"
+          grep -q 'assets/' /tmp/nexora-response
+          ASSET=$(grep -oE '\./assets/[^"]+\.js' /tmp/nexora-response | head -1)
+          test -n "$ASSET"
+          check 200 -u "owner:$PASS" "$URL/${ASSET#./}"
+          check 200 -u "owner:$PASS" "$URL/v1/design/catalog"
+          check 200 -u "owner:$PASS" "$URL/v1/ai/cloud/status"
+          python -c 'import json; assert json.load(open("/tmp/nexora-response"))["enabled"] is False'
+          check 403 -u "owner:$PASS" -X POST "$URL/v1/ai/cloud/generate"
+          check 403 -u "owner:$PASS" -X POST "$URL/v1/ai/local/generate"
+          check 403 -u "owner:$PASS" -H 'Origin: https://example.org' -H 'Content-Type: application/json' -d '{}' "$URL/v1/data/clean"
+          check 200 -u "owner:$PASS" -H "Origin: $URL" -H 'Content-Type: application/json' -d '{"csv":"name,age\nAlice,30\nAlice,30"}' "$URL/v1/data/clean"
+          python -c 'open("/tmp/large","wb").write(b"x"*(9*1024*1024))'
+          check 413 -u "owner:$PASS" -H "Origin: $URL" --data-binary @/tmp/large "$URL/v1/data/clean"
+          echo 'Hosted acceptance checks passed'
