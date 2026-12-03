@@ -261,3 +261,45 @@ from commerce_export import commerce_export
 @app.get("/v1/commerce/starter")
 def download_commerce_starter():
     return Response(content=commerce_export(),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-commerce-starter.zip"})
+
+from crm import CRM, Customer, Opportunity
+import sqlite3
+from pathlib import Path
+from datetime import date
+from contextlib import contextmanager
+
+@contextmanager
+def local_crm():
+    folder=Path.home()/".nexora-local"
+    folder.mkdir(mode=0o700,exist_ok=True)
+    db=sqlite3.connect(folder/"crm-demo.sqlite3")
+    try:
+        yield CRM(db)
+    except (ValueError,sqlite3.IntegrityError) as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from None
+    finally:
+        db.close()
+
+@app.get("/v1/crm/customers")
+def crm_customers(q:str=""):
+    with local_crm() as c: return c.customers(q[:254])
+@app.post("/v1/crm/customers")
+def crm_add_customer(body:Customer):
+    with local_crm() as c: return {"id":c.add_customer(body)}
+@app.put("/v1/crm/customers/{key}")
+def crm_update_customer(key:str,body:Customer):
+    with local_crm() as c: c.update_customer(key,body); return {"updated":True}
+@app.get("/v1/crm/opportunities")
+def crm_opportunities():
+    with local_crm() as c: return c.opportunities()
+@app.post("/v1/crm/opportunities")
+def crm_add_opportunity(body:Opportunity):
+    with local_crm() as c: return {"id":c.add_opportunity(body)}
+class CRMStage(BaseModel):
+    stage:str
+@app.put("/v1/crm/opportunities/{key}/stage")
+def crm_stage(key:str,body:CRMStage):
+    with local_crm() as c: c.change_stage(key,body.stage); return {"updated":True}
+@app.get("/v1/crm/summary")
+def crm_summary():
+    with local_crm() as c: return {"pipeline":c.pipeline(),"due":c.due(date.today())}
