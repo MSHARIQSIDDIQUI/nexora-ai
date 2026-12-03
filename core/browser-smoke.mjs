@@ -235,6 +235,27 @@ try {
   await review.getByText('Synthetic & Partners',{exact:true}).waitFor();
   await review.getByText('Review proposal and evidence',{exact:true}).click();
   assert.match(await review.locator('pre').innerText(),/Business: Synthetic & Partners/);
+  await review.getByText('Edit opportunity review',{exact:true}).click();
+  await review.getByLabel('Candidate estimated value').fill('250.50');
+  await review.getByLabel('Candidate currency').selectOption('GBP');
+  await review.getByLabel('Candidate follow-up date').fill('2027-01-15');
+  await review.getByLabel('Review notes').fill('Synthetic review note');
+  await review.getByRole('button',{name:'Save review details'}).click();
+  await review.getByText('GBP 250.50 (estimate)',{exact:false}).waitFor();
+  const edited=await page.evaluate(()=>JSON.parse(localStorage.getItem('nexora-seo-candidates-v1'))[0]);
+  assert.equal(edited.estimate,'250.50');
+  assert.equal(edited.followUp,'2027-01-15');
+  assert.equal(edited.notes,'Synthetic review note');
+  await page.goto(handoff.href);
+  await intake.getByLabel('Page HTML',{exact:true}).fill('<html><title>Demo</title><h1>Demo</h1></html>');
+  await intake.getByRole('button',{name:'Run SEO audit'}).click();
+  await intake.getByText('Audit complete',{exact:true}).waitFor();
+  await intake.getByRole('button',{name:'Save as CRM review candidate'}).click();
+  const refreshed=await page.evaluate(()=>JSON.parse(localStorage.getItem('nexora-seo-candidates-v1')));
+  assert.equal(refreshed.length,1);
+  assert.equal(refreshed[0].estimate,'250.50');
+  assert.equal(refreshed[0].notes,'Synthetic review note');
+  console.log('PASS candidate editing and evidence refresh preservation at viewport',width);
   console.log('PASS CRM candidate deduplication, evidence and persistence at viewport',width);
   await page.close();
  }
