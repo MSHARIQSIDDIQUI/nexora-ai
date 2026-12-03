@@ -120,3 +120,10 @@ def sql_schema(body: SchemaInput):
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from None
     return Response(sql,media_type="text/plain",headers={"Content-Disposition":"attachment; filename=nexora-schema.sql"})
+
+from design_intelligence import catalog
+from fastapi import Query
+
+@app.get("/v1/design/catalog")
+def design_catalog(niche: str = Query(default="",max_length=100)):
+    return {"presets":catalog(niche),"method":"curated exact niche matching; not AI-generated"}
