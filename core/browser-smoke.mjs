@@ -331,6 +331,17 @@ try {
   assert.equal(await ai.getByLabel('Client requirements',{exact:true}).inputValue(),'Build synthetic report');
   assert.equal(await ai.getByLabel('Execution stage',{exact:true}).inputValue(),'Test');
   console.log('PASS AI prompt, context persistence and project isolation at viewport',width);
+  // Exact candidate sets, including known ambiguity: negation requires human review.
+  for(const [brief,expected] of [["Build a WEBSITE and SEO audit",["Website Studio","SEO Studio"]],["Build a React application with SQL database",["Custom Project","SQL Studio"]],["Excel inventory invoice",["Spreadsheet tools"]],["Clean CSV data",["Data cleaning"]],["CRM customer pipeline",["CRM Studio"]],["E-commerce checkout cart",["Commerce Studio"]],["Word proposal PDF",["Document tools"]],["Research market leads",["Custom research"]],["Verify quality and test",["Acceptance Tests"]],["Rapid seafood preparation",[]],["Hotel reservation",[]],["",[]],["Website with checkout and customer database",["Website Studio","Custom Project","SEO Studio","CRM Studio","Commerce Studio","SQL Studio"]],["No website required",["Website Studio","SEO Studio"]]]){
+    await ai.getByLabel('Client requirements',{exact:true}).fill(brief);
+    const task=await ai.getByLabel('Prepared execution task').inputValue();
+    const raw=task.split('Candidate tools (keyword suggestions only, not verified suitability): ')[1]?.split('. If no tool fits')[0];
+    assert.ok(raw,'Missing candidate list');
+    const actual=JSON.parse(raw);
+    assert.deepEqual(actual.map(c=>c.tool).sort(),expected.slice().sort(),brief);
+    assert.ok(actual.every(c=>typeof c.scope==='string'&&c.scope.length>0));
+  }
+  console.log('PASS 14 dedicated capability selection cases at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
