@@ -36,3 +36,14 @@ jobs:
           npm install --no-audit --no-fund
           npx tsc --noEmit
           npm run build
+
+      - name: Browser smoke tests
+        working-directory: core
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+          (cd engine && python -m uvicorn main:app --host 127.0.0.1 --port 8765) &
+          npm run preview -- --host 127.0.0.1 --port 4173 &
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8765/health
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:4173/
+          node browser-smoke.mjs
