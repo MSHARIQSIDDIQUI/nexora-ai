@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: nexora-core-private
+    runtime: docker
+    plan: free
+    branch: nexora-core-v0.1
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: NEXORA_HOST_PASSWORD
+        sync: false
+      - key: NEXORA_ENABLE_CLOUD_AI
+        value: "0"
