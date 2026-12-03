@@ -309,3 +309,8 @@ from crm_quote import CRMQuote, quotation
 def crm_quotation(body:CRMQuote):
     with local_crm() as c:
         return Response(quotation(c,body),media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",headers={"Content-Disposition":"attachment; filename=quotation.docx"})
+
+@app.post("/v1/crm/invoice")
+def crm_invoice(body:CRMQuote):
+    with local_crm() as c:
+        return Response(quotation(c,body,invoice=True),media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",headers={"Content-Disposition":"attachment; filename=draft-invoice.docx"})
