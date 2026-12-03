@@ -147,25 +147,25 @@ function ExecutionContext({project}: {project: string}) {
     <p>{project ? "Active project context" : "Standalone context"} · Save explicitly before switching projects. Stored locally, unencrypted.</p>
     <button onClick={save}>Save execution context</button>
     <UseSharedBrief onLoad={value => edit("brief", value)}/>
-    <label>Client requirements<textarea maxLength={limits.brief} value={inputs.brief} onChange={e => edit("brief", e.target.value)}/></label>
+    <label>Client requirements<textarea aria-label="Client requirements" maxLength={limits.brief} value={inputs.brief} onChange={e => edit("brief", e.target.value)}/></label>
     <details>
       <summary>Suggested execution capabilities</summary>
       <p>Keyword fallback. Confirm suitability against the complete brief before relying on these suggestions.</p>
       {matches.length ? matches.map(([tool, scope]) => <article key={tool}><strong>{tool}</strong><p>{scope}</p></article>)
         : <p>No matching capability yet. Research or custom implementation may be required.</p>}
     </details>
-    <label>Acceptance criteria<textarea maxLength={limits.criteria} value={inputs.criteria} onChange={e => edit("criteria", e.target.value)} placeholder="Observable conditions the deliverable must satisfy"/></label>
-    <label>Project constraints<textarea maxLength={limits.constraints} value={inputs.constraints} onChange={e => edit("constraints", e.target.value)} placeholder="Budget, platform, dependencies, privacy and deadline"/></label>
-    <label>Execution stage<select value={inputs.kind} onChange={e => edit("kind", e.target.value)}>{stages.map(stage => <option key={stage}>{stage}</option>)}</select></label>
-    <label>Relevant context or test failures<textarea maxLength={limits.context} value={inputs.context} onChange={e => edit("context", e.target.value)}/></label>
+    <label>Acceptance criteria<textarea aria-label="Acceptance criteria" maxLength={limits.criteria} value={inputs.criteria} onChange={e => edit("criteria", e.target.value)} placeholder="Observable conditions the deliverable must satisfy"/></label>
+    <label>Project constraints<textarea aria-label="Project constraints" maxLength={limits.constraints} value={inputs.constraints} onChange={e => edit("constraints", e.target.value)} placeholder="Budget, platform, dependencies, privacy and deadline"/></label>
+    <label>Execution stage<select aria-label="Execution stage" value={inputs.kind} onChange={e => edit("kind", e.target.value)}>{stages.map(stage => <option key={stage}>{stage}</option>)}</select></label>
+    <label>Relevant context or test failures<textarea aria-label="Relevant context or test failures" maxLength={limits.context} value={inputs.context} onChange={e => edit("context", e.target.value)}/></label>
     <h3>Assess capability fit with ChatGPT</h3>
     <p>Share only authorized project information. Review and approval apply to the current inputs and clear when you edit them, switch projects or reload.</p>
     <button disabled={!inputs.brief.trim()} onClick={startAssessment}>Prepare capability assessment</button>
     {requestId && <>
       <button onClick={() => {setRequestId(""); resetReview(); setStatus("Using keyword fallback.");}}>Use keyword fallback</button>
-      <label>Capability assessment prompt<textarea readOnly value={analysis}/></label>
+      <label>Capability assessment prompt<textarea aria-label="Capability assessment prompt" readOnly value={analysis}/></label>
       <button onClick={() => void copy(analysis)}>Copy capability assessment prompt</button>
-      <label>Capability assessment response (JSON)<textarea maxLength={120000} value={raw} onChange={e => {
+      <label>Capability assessment response (JSON)<textarea aria-label="Capability assessment response (JSON)" maxLength={120000} value={raw} onChange={e => {
         setRaw(e.target.value);
         setAssessment(null);
         setApproved(false);
@@ -195,7 +195,7 @@ function ExecutionContext({project}: {project: string}) {
     </details>
     <button disabled={!inputs.brief.trim() || !execution} onClick={() => void copy(execution)}>Copy execution task</button>{" "}
     <a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
-    <label>Prepared execution task<textarea readOnly value={execution}/></label>
+    <label>Prepared execution task<textarea aria-label="Prepared execution task" readOnly value={execution}/></label>
     <p role="status">{status}</p>
   </section>;
 }
