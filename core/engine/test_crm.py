@@ -26,3 +26,11 @@ class CRMTests(unittest.TestCase):
         for currency in ("USD","PKR"):
             self.crm.add_opportunity(Opportunity(customer_id=self.customer,title="Demo",amount=10,currency=currency))
         self.assertEqual(len(self.crm.pipeline()),2)
+
+    def test_search_edit(self):
+        self.crm.update_customer(self.customer,Customer(name="Updated client",company="Example 100%"))
+        self.assertEqual(self.crm.customers("100%")[0]["id"],self.customer)
+        self.assertEqual(self.crm.customers("Synthetic"),[])
+        self.assertEqual(self.crm.customers("_"),[])
+        with self.assertRaises(ValueError):
+            self.crm.update_customer("missing",Customer(name="Unknown"))
