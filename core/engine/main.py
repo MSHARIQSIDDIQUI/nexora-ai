@@ -157,3 +157,9 @@ def export_website(site: WebsiteInput):
         return Response(website_zip(site),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-website.zip"})
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+from reference_design import ReferenceInput, inspect_reference
+
+@app.post("/v1/design/reference")
+def analyze_reference(source: ReferenceInput):
+    return inspect_reference(source)
