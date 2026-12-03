@@ -68,3 +68,13 @@ def generate_document(body: DocumentInput):
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from None
     return Response(data,media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",headers={"Content-Disposition":"attachment; filename=nexora-document.docx"})
+
+from pdf_reports import pdf_report
+
+@app.post("/v1/pdf/generate")
+def generate_pdf(body: DocumentInput):
+    try:
+        data = pdf_report(body.kind,body.title,body.author,[(s.heading,s.body) for s in body.sections])
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from None
+    return Response(data,media_type="application/pdf",headers={"Content-Disposition":"attachment; filename=nexora-report.pdf"})
