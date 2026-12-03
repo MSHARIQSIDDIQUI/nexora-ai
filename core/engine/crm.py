@@ -56,3 +56,14 @@ class CRM:
             if self.db.execute("UPDATE customers SET name=?,email=?,company=? WHERE id=?",(c.name.strip(),c.email,c.company,key)).rowcount!=1: raise ValueError("Unknown customer")
     def opportunities(self):
         return [dict(zip(("id","customer_id","title","amount","currency","stage","follow_up"),(i,c,t,format(Decimal(a)/100,".2f"),u,s,f))) for i,c,t,a,u,s,f in self.db.execute("SELECT id,customer_id,title,amount_minor,currency,stage,follow_up FROM opportunities ORDER BY title,id LIMIT 500")]
+
+    def custom_fields(self,key):
+        if not self.db.execute("SELECT 1 FROM customers WHERE id=?",(key,)).fetchone(): raise ValueError("Unknown customer")
+        self.db.execute("CREATE TABLE IF NOT EXISTS customer_fields(customer_id TEXT REFERENCES customers(id),label TEXT,value TEXT NOT NULL,PRIMARY KEY(customer_id,label))")
+        return dict(self.db.execute("SELECT label,value FROM customer_fields WHERE customer_id=? ORDER BY label",(key,)))
+    def set_custom_fields(self,key,fields):
+        if len(fields)>30 or any(not k.strip() or len(k)>80 or len(v)>2000 for k,v in fields.items()): raise ValueError("Invalid custom fields")
+        self.custom_fields(key)
+        with self.db:
+            self.db.execute("DELETE FROM customer_fields WHERE customer_id=?",(key,))
+            self.db.executemany("INSERT INTO customer_fields VALUES(?,?,?)",[(key,k,v) for k,v in fields.items()])
