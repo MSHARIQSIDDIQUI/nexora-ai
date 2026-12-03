@@ -22,6 +22,18 @@ try {
   assert.equal((await download).suggestedFilename(),'nexora-website.zip');
   assert.deepEqual(errors,[]);
   console.log('PASS editor preview and ZIP download at viewport',width);
+  await studio.getByLabel('Extra pages (optional: slug | navigation label | title | body, one per line)').fill('about | About | About our boutique | Example company history\ncontact | Contact | Contact our boutique | Example contact details');
+  await studio.getByLabel('Confirm design and content for generation').check();
+  await studio.getByRole('button',{name:'Generate preview'}).click();
+  await studio.getByLabel('Preview page').selectOption('about.html');
+  await frame.getByRole('heading',{name:'About our boutique',exact:true,level:1}).waitFor();
+  await studio.getByLabel('Preview page').selectOption('contact.html');
+  await frame.getByRole('heading',{name:'Contact our boutique',exact:true,level:1}).waitFor();
+  const multiDownload=page.waitForEvent('download');
+  await studio.getByRole('button',{name:'Export ZIP'}).click();
+  assert.equal((await multiDownload).suggestedFilename(),'nexora-website.zip');
+  assert.deepEqual(errors,[]);
+  console.log('PASS multi-page preview and ZIP download at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
