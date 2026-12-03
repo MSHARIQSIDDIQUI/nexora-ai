@@ -46,14 +46,22 @@ jobs:
           const coordinator=page.locator('#orchestrator');
           await coordinator.getByRole('textbox',{name:'Client brief'}).fill('Synthetic data cleaning test');
           const raw=coordinator.locator('textarea').nth(2);
-          await raw.fill(JSON.stringify([{id:'clean-1',kind:'clean',payload:{csv:'name,age\nAlice,30\nAlice,30'}}]));
+          const site={brief:{business:'Atelier Vale (fictional)',niche:'interior design',mandatory:['Three services','Contact information','Responsive layout'],acceptance:['Working internal navigation','Readable text']},approved:true,preset:'luxury-editorial',title:'Spaces with a sense of belonging',description:'Thoughtful residential interiors, from concept to completion.',contact:'hello@example.com',services:[{title:'Residential design',description:'Considered living spaces.'},{title:'Space planning',description:'Practical and elegant layouts.'},{title:'Material consultation',description:'A cohesive palette of finishes.'}],hero:'editorial'};
+          const doc={kind:'Report',title:'Synthetic report',author:'Nexora QA',sections:[{heading:'Results',body:'Synthetic test content'}]};
+          const jobs=[{id:'inventory',kind:'inventory',parameter:50},{id:'financial',kind:'financial',parameter:2026},{id:'invoice',kind:'invoice',parameter:'USD'},{id:'website',kind:'website',payload:site},{id:'multipage',kind:'multipage',payload:{home:site,pages:[{slug:'about',label:'About',title:'About us',sections:[{heading:'Team',body:'Fictional team'}]}]}},{id:'docx',kind:'docx',payload:doc},{id:'pdf',kind:'pdf',payload:doc},{id:'sql',kind:'sql',payload:{tables:[{name:'customers',columns:[{name:'id',type:'INTEGER',primary_key:true}]}]}},{id:'clean',kind:'clean',payload:{csv:'name,age\nAlice,30\nAlice,30'}},{id:'seo',kind:'seo',payload:{html:'<html><head><title>Demo</title></head><body><h1>Demo</h1></body></html>'}}];
+          await raw.fill(JSON.stringify(jobs));
           await coordinator.getByRole('button',{name:'Validate jobs'}).click();
           await coordinator.getByRole('checkbox',{name:'Approve these jobs'}).check();
           await coordinator.getByRole('button',{name:'Execute ordered jobs'}).click();
-          await coordinator.getByText('All jobs generated.',{exact:false}).waitFor();
-          const download=page.waitForEvent('download');
-          await coordinator.getByRole('button',{name:'Download deliverable'}).click();
-          assert.equal((await download).suggestedFilename(),'nexora-clean.json');
+          await coordinator.getByText('All jobs generated.',{exact:false}).waitFor({timeout:60000});
+          const buttons=coordinator.getByRole('button',{name:'Download deliverable'});
+          assert.equal(await buttons.count(),10);
+          const exts=['xlsx','xlsx','xlsx','zip','zip','docx','pdf','sql','json','json'];
+          for(let i=0;i<jobs.length;i++){
+            const download=page.waitForEvent('download');
+            await buttons.nth(i).click();
+            assert.equal((await download).suggestedFilename(),'nexora-'+jobs[i].kind+'.'+exts[i]);
+          }
           await coordinator.getByText('Guided project stages and saved evidence',{exact:true}).click();
           const guided=page.locator('#guided-project-stages');
           await guided.getByRole('textbox',{name:'Project brief'}).fill('Synthetic audit');
