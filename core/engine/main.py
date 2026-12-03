@@ -133,3 +133,9 @@ from ui_components import component_catalog
 @app.get("/v1/design/components")
 def design_components():
     return {"components":component_catalog()}
+
+from client_brief import ClientBrief, prepare_brief
+
+@app.post("/v1/design/brief")
+def design_brief(brief: ClientBrief):
+    return prepare_brief(brief)
