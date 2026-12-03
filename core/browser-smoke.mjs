@@ -242,7 +242,17 @@ try {
   await intake.getByRole('button',{name:'Run SEO audit'}).click();
   await intake.getByText('Audit complete',{exact:true}).waitFor();
   await intake.getByText('Review client proposal draft',{exact:true}).click();
-  assert.match(await intake.locator('textarea[readonly]').inputValue(),/Business: Synthetic & Partners/);
+  assert.match(await intake.locator('textarea[readonly][rows="12"]').inputValue(),/Business: Synthetic & Partners/);
+  await intake.getByText('AI business and visual design review',{exact:true}).click();
+  await intake.getByLabel('Website business objective',{exact:true}).fill('Promote music');
+  await intake.getByLabel('Target audience',{exact:true}).fill('Music fans');
+  await intake.getByLabel('Observed visual evidence',{exact:true}).fill('No screenshot supplied');
+  const reviewTask=await intake.getByLabel('Prepared design review task',{exact:true}).inputValue();
+  assert.match(reviewTask,/Promote music/);
+  assert.match(reviewTask,/Synthetic & Partners/);
+  assert.match(reviewTask,/do not claim visual inspection/);
+  assert.match(reviewTask,/No screenshot supplied/);
+  console.log('PASS evidence-grounded design review task at viewport',width);
   console.log('PASS lead handoff, permission gate and personalized proposal at viewport',width);
   for(let i=0;i<2;i++) await intake.getByRole('button',{name:'Save as CRM review candidate'}).click();
   await intake.getByText('CRM review candidate saved',{exact:true}).waitFor();
