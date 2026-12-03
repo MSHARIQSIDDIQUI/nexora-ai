@@ -49,4 +49,9 @@ def audit_seo(html):
     check("Unique element IDs",len(set(p.ids))==len(p.ids),f"{len(p.ids)-len(set(p.ids))} repeated IDs","Use unique IDs for reliable navigation and accessibility.")
     check("Image dimensions",p.image_dimensions_missing==0,f"{p.image_dimensions_missing} images lack explicit width or height","Review reserved image space to reduce potential layout shifts; CSS may already handle this.")
     check("Script loading",p.blocking_scripts==0,f"{p.blocking_scripts} external scripts without async/defer/module","Review script loading and dependencies; measure actual performance before changing.")
-    return {"observations":{"html_bytes":len(html.encode("utf-8")),"links":len(p.links),"scripts":p.scripts,"json_ld_blocks":p.structured},"findings":findings,"review_count":sum(f["status"]=="review" for f in findings),"scope":"Supplied static HTML only; no live crawl, rankings, traffic, backlinks or performance measurements."}
+    services={"SEO metadata review":["Page title","Meta description","Canonical","Robots directives"],"Accessibility review":["Main heading","Image alternatives","Document language","Unique element IDs"],"Responsive layout review":["Mobile viewport","Image dimensions"],"Website maintenance":["Link destinations"],"Performance investigation":["Script loading"]}
+    opportunities=[]
+    for service,names in services.items():
+        evidence=[f for f in findings if f["status"]=="review" and f["check"] in names]
+        if evidence: opportunities.append({"service":service,"evidence":evidence,"next_step":"Confirm findings in context before proposing work.","status":"candidate, not confirmed client demand"})
+    return {"opportunities":opportunities,"observations":{"html_bytes":len(html.encode("utf-8")),"links":len(p.links),"scripts":p.scripts,"json_ld_blocks":p.structured},"findings":findings,"review_count":sum(f["status"]=="review" for f in findings),"scope":"Supplied static HTML only; no live crawl, rankings, traffic, backlinks or performance measurements."}
