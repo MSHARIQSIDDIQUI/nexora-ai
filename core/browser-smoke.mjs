@@ -38,6 +38,7 @@ try {
   await page.locator('#panel-custom-project').getByRole('button',{name:'Show workspace'}).click();
   const custom=page.locator('#custom-project');
   const bundle={files:[{path:'index.html',content:'<html><body><h1>Test calculator</h1><label>Amount<input id="amount" type="number"></label><button id="calc">Calculate</button><output id="result"></output></body></html>'},{path:'app.js',content:'document.getElementById("calc").addEventListener("click",()=>{document.getElementById("result").textContent=String(Number(document.getElementById("amount").value)*2)})'}]};
+  await custom.getByLabel('Custom client requirements').fill('Double numeric input including zero, negative and decimal values');
   await custom.getByLabel('AI source bundle JSON').fill(JSON.stringify(bundle));
   await custom.getByRole('button',{name:'Validate source bundle'}).click();
   await page.frameLocator('iframe[title="Static project preview"]').getByRole('heading',{name:'Test calculator'}).waitFor();
@@ -56,6 +57,30 @@ try {
   assert.equal((await projectDownload).suggestedFilename(),'nexora-project.zip');
   assert.deepEqual(errors,[]);
   console.log('PASS custom calculator functional cases and ZIP at viewport',width);
+  await custom.getByRole('button',{name:'Send source to testing'}).click();
+  await page.locator('#panel-acceptance-tests').getByRole('button',{name:'Show workspace'}).click();
+  const tests=page.locator('#acceptance-tests');
+  page.once('dialog',d=>d.accept());
+  await tests.getByRole('button',{name:'Load active project source'}).click();
+  assert.match(await tests.getByLabel('Client brief',{exact:true}).inputValue(),/Double numeric input/);
+  await tests.getByLabel('Test plan JSON').fill(JSON.stringify([{requirement:'Double numeric inputs',procedure:'Run four calculator cases',expected:'24, 0, -6, 3'}]));
+  await tests.getByRole('button',{name:'Import test plan'}).click();
+  await tests.getByRole('button',{name:'Send report to delivery'}).click();
+  await page.locator('#panel-delivery-workspace').getByRole('button',{name:'Show workspace'}).click();
+  const delivery=page.locator('#delivery-workspace');
+  await delivery.getByRole('button',{name:'Refresh project status'}).click();
+  await delivery.getByRole('button',{name:'Export reviewed delivery ZIP'}).click();
+  await delivery.getByRole('status').filter({hasText:'All recorded tests must pass'}).waitFor();
+  await tests.getByLabel('Actual result and evidence').fill('Browser assertions passed: 12→24, 0→0, -3→-6, 1.5→3');
+  await tests.getByLabel('Result',{exact:true}).selectOption('Pass');
+  await tests.getByRole('button',{name:'Send report to delivery'}).click();
+  await delivery.getByRole('button',{name:'Refresh project status'}).click();
+  page.once('dialog',d=>d.accept());
+  const finalDownload=page.waitForEvent('download');
+  await delivery.getByRole('button',{name:'Export reviewed delivery ZIP'}).click();
+  assert.equal((await finalDownload).suggestedFilename(),'nexora-reviewed-delivery.zip');
+  assert.deepEqual(errors,[]);
+  console.log('PASS evidence-gated source-to-delivery workflow at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
