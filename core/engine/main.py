@@ -17,3 +17,14 @@ def summarize(body: SalesInput):
         return sales_summary(body.csv)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+from fastapi.responses import Response
+from inventory import inventory_template
+
+@app.get("/v1/inventory/template")
+def inventory(capacity: int = 50):
+    try:
+        data = inventory_template(capacity)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": "attachment; filename=nexora-inventory.xlsx"})
