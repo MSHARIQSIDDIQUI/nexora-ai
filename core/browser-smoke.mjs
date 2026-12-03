@@ -131,6 +131,33 @@ try {
   assert.match(await custom.getByLabel('Custom client requirements').inputValue(),/Double numeric input/);
   assert.deepEqual(errors,[]);
   console.log('PASS project-specific source isolation and legacy recovery at viewport',width);
+  await page.locator('#panel-commerce-studio').getByRole('button',{name:'Show workspace'}).click();
+  const shop=page.locator('#panel-commerce-studio');
+  await shop.getByRole('button',{name:'+',exact:true}).first().click();
+  await shop.getByRole('button',{name:'+',exact:true}).first().click();
+  await shop.getByLabel('Demo coupon').fill('DEMO10');
+  await shop.getByRole('button',{name:'Apply coupon'}).click();
+  await shop.getByLabel('Tax %').fill('15');
+  await shop.getByLabel('Shipping USD').fill('10');
+  await shop.getByText('USD 51.40',{exact:true}).waitFor();
+  await shop.getByText('Simulated checkout',{exact:true}).click();
+  await shop.getByLabel('Demo customer').fill('Synthetic customer');
+  await shop.getByLabel('Demo delivery address').fill('Synthetic address');
+  await shop.getByLabel('Simulated outcome').selectOption('failure');
+  await shop.getByRole('button',{name:'Create simulated order'}).click();
+  let snapshot=await page.evaluate(()=>JSON.parse(localStorage.getItem('nexora-demo-orders-v1')));
+  assert.equal(snapshot[0].order_status,'demo_failed');
+  assert.equal(snapshot[0].payment_status,'not_processed');
+  await shop.getByLabel('Simulated outcome').selectOption('success');
+  await shop.getByRole('button',{name:'Create simulated order'}).click();
+  const stock=await page.evaluate(()=>JSON.parse(localStorage.getItem('nexora-demo-catalog-v1')));
+  assert.equal(stock[0].stock,1);
+  snapshot=await page.evaluate(()=>JSON.parse(localStorage.getItem('nexora-demo-orders-v1')));
+  assert.equal(snapshot[0].payment_status,'not_processed');
+  const starter=page.waitForEvent('download');
+  await shop.getByRole('link',{name:'Download reusable backend starter'}).click();
+  assert.equal((await starter).suggestedFilename(),'nexora-commerce-starter.zip');
+  console.log('PASS demo commerce checkout, failure, stock deduction and starter download at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
