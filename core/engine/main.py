@@ -190,3 +190,9 @@ def export_multipage(site: MultiPageInput):
         return Response(multipage_zip(site),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-multipage.zip"})
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+from website_qa import AuditInput, audit_html
+
+@app.post("/v1/website/audit")
+def audit_website(source: AuditInput):
+    return audit_html(source.html)
