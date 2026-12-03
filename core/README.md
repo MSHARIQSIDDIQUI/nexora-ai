@@ -1,0 +1,2 @@
+# Nexora AI Core v0.1
+Development-only React/TypeScript/Vite shell. Run npm install, npm run build, npm run dev from core/. Existing applications remain separate; links do not migrate or share data. No backend, offline service worker, AI execution or paid APIs yet. Validate links, responsive layouts, search, palette persistence and production build before deployment. Preserve existing main branch. Future modules require benchmark evidence, explicit dependency/licensing review and acceptance tests.
