@@ -173,3 +173,20 @@ def design_typography():
 @app.get("/v1/design/assets")
 def design_assets():
     return visual_catalog()
+
+from multipage import MultiPageInput, build_pages, multipage_zip
+
+@app.post("/v1/website/multipage/compose")
+def compose_multipage(site: MultiPageInput):
+    try:
+        pages,css,warnings=build_pages(site)
+        return {"pages":pages,"css":css,"warnings":warnings}
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+@app.post("/v1/website/multipage/export")
+def export_multipage(site: MultiPageInput):
+    try:
+        return Response(multipage_zip(site),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-multipage.zip"})
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
