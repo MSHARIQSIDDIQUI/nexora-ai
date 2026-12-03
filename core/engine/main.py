@@ -92,3 +92,31 @@ def clean_data(body: CleaningInput):
         return clean_csv(body.csv,body.trim,body.deduplicate)
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from None
+
+from sql_studio import generate_schema
+
+class ForeignReference(BaseModel):
+    table: str = Field(max_length=63)
+    column: str = Field(max_length=63)
+
+class SchemaColumn(BaseModel):
+    name: str = Field(max_length=63)
+    type: str = Field(max_length=10)
+    primary_key: bool = False
+    nullable: bool = True
+    references: ForeignReference | None = None
+
+class SchemaTable(BaseModel):
+    name: str = Field(max_length=63)
+    columns: list[SchemaColumn] = Field(min_length=1,max_length=50)
+
+class SchemaInput(BaseModel):
+    tables: list[SchemaTable] = Field(min_length=1,max_length=30)
+
+@app.post("/v1/sql/schema")
+def sql_schema(body: SchemaInput):
+    try:
+        sql=generate_schema([t.model_dump() for t in body.tables])
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from None
+    return Response(sql,media_type="text/plain",headers={"Content-Disposition":"attachment; filename=nexora-schema.sql"})
