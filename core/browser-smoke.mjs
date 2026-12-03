@@ -202,6 +202,23 @@ try {
   assert.equal((await report).suggestedFilename(),'seo-audit.json');
   assert.deepEqual(errors,[]);
   console.log('PASS SEO audit and proposal export at viewport',width);
+  const handoff = new URL('http://127.0.0.1:4173/');
+  handoff.search = new URLSearchParams({lead_name:'Synthetic & Partners',lead_website:'https://example.com/'}).toString();
+  handoff.hash = 'seo-studio';
+  await page.goto(handoff.href);
+  const intake=page.locator('#panel-seo-studio');
+  await intake.getByText('Load a discovered business',{exact:true}).click();
+  assert.equal(await intake.getByLabel('Business name',{exact:true}).inputValue(),'Synthetic & Partners');
+  assert.equal(await intake.getByLabel('Website or page reference (optional)').inputValue(),'https://example.com/');
+  await intake.getByText('Retrieve a live website',{exact:true}).click();
+  assert.equal(await intake.getByRole('button',{name:'Retrieve and audit website'}).isEnabled(),false);
+  assert.equal(new URL(page.url()).searchParams.has('lead_name'),false);
+  await intake.getByLabel('Page HTML',{exact:true}).fill('<html><title>Demo</title><h1>Demo</h1></html>');
+  await intake.getByRole('button',{name:'Run SEO audit'}).click();
+  await intake.getByText('Audit complete',{exact:true}).waitFor();
+  await intake.getByText('Review client proposal draft',{exact:true}).click();
+  assert.match(await intake.locator('textarea[readonly]').inputValue(),/Business: Synthetic & Partners/);
+  console.log('PASS lead handoff, permission gate and personalized proposal at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
