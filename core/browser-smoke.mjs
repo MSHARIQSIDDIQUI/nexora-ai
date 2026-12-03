@@ -34,6 +34,26 @@ try {
   assert.equal((await multiDownload).suggestedFilename(),'nexora-website.zip');
   assert.deepEqual(errors,[]);
   console.log('PASS multi-page preview and ZIP download at viewport',width);
+  const custom=page.locator('#custom-project');
+  const bundle={files:[{path:'index.html',content:'<html><body><h1>Test calculator</h1><label>Amount<input id="amount" type="number"></label><button id="calc">Calculate</button><output id="result"></output></body></html>'},{path:'app.js',content:'document.getElementById("calc").addEventListener("click",()=>{document.getElementById("result").textContent=String(Number(document.getElementById("amount").value)*2)})'}]};
+  await custom.getByLabel('AI source bundle JSON').fill(JSON.stringify(bundle));
+  await custom.getByRole('button',{name:'Validate source bundle'}).click();
+  await page.frameLocator('iframe[title="Static project preview"]').getByRole('heading',{name:'Test calculator'}).waitFor();
+  page.once('dialog',d=>d.accept());
+  await custom.getByRole('button',{name:'Run reviewed app.js'}).click();
+  const interactive=page.frameLocator('iframe[title="Interactive project preview"]');
+  for(const [input,expected] of [['12','24'],['0','0'],['-3','-6'],['1.5','3']]){
+   await interactive.getByLabel('Amount').fill(input);
+   await interactive.getByRole('button',{name:'Calculate'}).click();
+   assert.equal(await interactive.locator('#result').textContent(),expected);
+  }
+  await custom.getByRole('button',{name:'Stop preview'}).click();
+  assert.equal(await page.locator('iframe[title="Interactive project preview"]').count(),0);
+  const projectDownload=page.waitForEvent('download');
+  await custom.getByRole('button',{name:'Export project ZIP'}).click();
+  assert.equal((await projectDownload).suggestedFilename(),'nexora-project.zip');
+  assert.deepEqual(errors,[]);
+  console.log('PASS custom calculator functional cases and ZIP at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
