@@ -48,3 +48,23 @@ def invoice(currency: str = "USD"):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition":"attachment; filename=nexora-invoice.xlsx"})
+
+from documents import document_template
+
+class DocumentSection(BaseModel):
+    heading: str = Field(max_length=200)
+    body: str = Field(max_length=20000)
+
+class DocumentInput(BaseModel):
+    kind: str = Field(max_length=50)
+    title: str = Field(min_length=1,max_length=200)
+    author: str = Field(default="",max_length=200)
+    sections: list[DocumentSection] = Field(min_length=1,max_length=30)
+
+@app.post("/v1/documents/generate")
+def generate_document(body: DocumentInput):
+    try:
+        data = document_template(body.kind,body.title,body.author,[(s.heading,s.body) for s in body.sections])
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from None
+    return Response(data,media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",headers={"Content-Disposition":"attachment; filename=nexora-document.docx"})
