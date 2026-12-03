@@ -171,7 +171,7 @@ try {
   const opportunity=crm.locator('article').filter({hasText:client+' opportunity'});
   await opportunity.waitFor();
   await opportunity.getByLabel('Stage').selectOption('Won');
-  await crm.getByRole('button',{name:'Load / refresh CRM'}).waitFor();
+  await opportunity.getByLabel('Stage').locator('option:checked').filter({hasText:'Won'}).waitFor({state:'attached'});
   await crm.getByText('Create quotation',{exact:true}).click();
   await crm.getByLabel('Quotation customer').selectOption({label:client});
   await crm.getByLabel('Quotation reference').fill('TEST-'+width);
@@ -186,6 +186,22 @@ try {
   }
   assert.deepEqual(errors,[]);
   console.log('PASS CRM customer, opportunity, quotation, report and starter at viewport',width);
+  const seo=page.locator('#panel-seo-studio');
+  await seo.getByRole('button',{name:'Show workspace'}).click();
+  await seo.getByLabel('Website or page reference (optional)').fill('Synthetic test page');
+  await seo.getByLabel('Page HTML',{exact:true}).fill('<html><title>Demo</title><h1>Demo</h1><img src="demo.png"></html>');
+  await seo.getByRole('button',{name:'Run SEO audit'}).click();
+  await seo.getByText('Audit complete',{exact:true}).waitFor();
+  await seo.getByText('Potential freelance services',{exact:true}).waitFor();
+  await seo.getByText('Review client proposal draft',{exact:true}).click();
+  const proposal=page.waitForEvent('download',{timeout:15000});
+  await seo.getByRole('button',{name:'Download proposal draft'}).click();
+  assert.equal((await proposal).suggestedFilename(),'website-improvement-proposal.txt');
+  const report=page.waitForEvent('download',{timeout:15000});
+  await seo.getByRole('button',{name:'Download SEO evidence report'}).click();
+  assert.equal((await report).suggestedFilename(),'seo-audit.json');
+  assert.deepEqual(errors,[]);
+  console.log('PASS SEO audit and proposal export at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
