@@ -329,3 +329,16 @@ from crm_report import crm_report
 def crm_report_download():
     with local_crm() as c:
         return Response(crm_report(c),media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",headers={"Content-Disposition":"attachment; filename=crm-report.xlsx"})
+
+from crm_backup import CRMBackup, export_backup, restore_backup
+from typing import Literal
+class CRMRestore(BaseModel):
+    confirmed:Literal[True]
+    backup:CRMBackup
+@app.get("/v1/crm/backup")
+def crm_backup_download():
+    with local_crm() as c:
+        return Response(export_backup(c).model_dump_json(),media_type="application/json",headers={"Content-Disposition":"attachment; filename=crm-backup.json"})
+@app.post("/v1/crm/restore")
+def crm_restore(body:CRMRestore):
+    with local_crm() as c: restore_backup(c,body.backup); return {"restored":True}
