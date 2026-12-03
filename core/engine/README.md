@@ -1,0 +1,2 @@
+# Local processing engine
+Python 3.10+. From this directory run python -m unittest -v for dependency-free processor tests. Install requirements in a virtual environment, then python -m uvicorn main:app --host 127.0.0.1 --port 8765. Open http://127.0.0.1:8765/docs for manual API tests. Local trusted use only; no authentication, CORS, frontend connection, AI execution, or production hosting yet. Do not expose to the internet. Sales inputs must use one currency per dataset. No external requests or paid APIs. Dependencies are not locked yet.
