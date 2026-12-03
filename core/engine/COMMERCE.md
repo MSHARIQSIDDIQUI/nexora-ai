@@ -1,0 +1,3 @@
+# Commerce extension boundary
+
+Current quote engine is an estimate, not a trusted order or payment service. No gateway SDK, credentials, network requests or card collection. Future implementation must load authoritative prices and stock server-side, validate promotion eligibility and jurisdiction-specific tax, persist immutable order totals, reserve inventory atomically, and use a provider adapter for hosted checkout, signed webhook verification, idempotency, refunds and reconciliation. Never mark paid from browser redirects or simulated payments. Default state is not_processed. Live activation requires separate approval and merchant configuration.
