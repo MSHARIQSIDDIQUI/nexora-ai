@@ -1,0 +1,38 @@
+name: Nexora stabilization tests
+on:
+  push:
+    branches: [nexora-core-v0.1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Python regression tests
+        working-directory: core/engine
+        run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -v
+      - name: Engine startup smoke test
+        working-directory: core/engine
+        run: |
+          python -m uvicorn main:app --host 127.0.0.1 --port 8765 &
+          PID=$!
+          trap 'kill $PID || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8765/health
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Frontend typecheck and build
+        if: ${{ !cancelled() }}
+        working-directory: core
+        run: |
+          npm install --no-audit --no-fund
+          npx tsc --noEmit
+          npm run build
