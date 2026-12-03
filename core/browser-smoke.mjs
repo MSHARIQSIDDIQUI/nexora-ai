@@ -81,6 +81,32 @@ try {
   assert.equal((await finalDownload).suggestedFilename(),'nexora-reviewed-delivery.zip');
   assert.deepEqual(errors,[]);
   console.log('PASS evidence-gated source-to-delivery workflow at viewport',width);
+  await page.locator('#panel-project-workspace').getByRole('button',{name:'Show workspace'}).click();
+  const workspace=page.locator('#panel-project-workspace');
+  page.on('dialog',d=>d.accept());
+  for(const name of ['Synthetic A','Synthetic B']){
+   await workspace.getByRole('button',{name:'New project workspace'}).click();
+   await workspace.getByLabel('Project title').fill(name);
+   await workspace.getByLabel('Client requirements',{exact:true}).fill(name+' requirements');
+   await workspace.getByRole('button',{name:'Activate project brief and handoff'}).click();
+   assert.equal(await custom.getByLabel('Custom client requirements').inputValue(),name+' requirements');
+   assert.equal(await custom.getByLabel('AI source bundle JSON').inputValue(),'');
+   await custom.getByLabel('AI source bundle JSON').fill(JSON.stringify({files:[{path:'README.md',content:name}]}));
+   await custom.getByRole('button',{name:'Validate source bundle'}).click();
+   await custom.getByRole('button',{name:'Send source to testing'}).click();
+  }
+  const options=await workspace.getByLabel('Selected project').locator('option').evaluateAll(nodes=>nodes.map(n=>({value:n.value,text:n.textContent})));
+  for(const name of ['Synthetic A','Synthetic B']){
+   await workspace.getByLabel('Selected project').selectOption(options.find(o=>o.text===name).value);
+   await workspace.getByRole('button',{name:'Activate project brief and handoff'}).click();
+   assert.equal(JSON.parse(await custom.getByLabel('AI source bundle JSON').inputValue()).files[0].content,name);
+   assert.equal(await tests.getByLabel('Client brief',{exact:true}).inputValue(),name+' requirements');
+   assert.equal(await delivery.getByRole('button',{name:'Export reviewed delivery ZIP'}).isDisabled(),true);
+  }
+  await workspace.getByRole('button',{name:'Deactivate project'}).click();
+  assert.match(await custom.getByLabel('Custom client requirements').inputValue(),/Double numeric input/);
+  assert.deepEqual(errors,[]);
+  console.log('PASS project-specific source isolation and legacy recovery at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
