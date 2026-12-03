@@ -127,3 +127,9 @@ from fastapi import Query
 @app.get("/v1/design/catalog")
 def design_catalog(niche: str = Query(default="",max_length=100)):
     return {"presets":catalog(niche),"method":"curated exact niche matching; not AI-generated"}
+
+from ui_components import component_catalog
+
+@app.get("/v1/design/components")
+def design_components():
+    return {"components":component_catalog()}
