@@ -205,3 +205,14 @@ def package_project(bundle: SourceBundle):
         return Response(package_source(bundle),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-project.zip"})
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+
+from local_ai import LocalAIInput, generate_local
+import urllib.error
+
+@app.post("/v1/ai/local/generate")
+def local_generate(request: LocalAIInput):
+    try:
+        return generate_local(request)
+    except (OSError, ValueError, urllib.error.URLError):
+        raise HTTPException(status_code=503, detail="Local model unavailable or invalid response. Start Ollama and install a suitable model separately.")
