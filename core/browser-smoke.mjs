@@ -377,8 +377,8 @@ try {
   ]};
   await importResponse(bookings);
   await ai.getByRole('heading',{name:'Requirement mapping'}).waitFor();
-  await ai.getByText('Transactional booking logic',{exact:false}).waitFor();
-  await ai.getByText('Concurrency-safe booking service',{exact:false}).waitFor();
+  await ai.getByText('Gap · Transactional booking logic',{exact:true}).waitFor();
+  await ai.getByText('Gap · Concurrency-safe booking service',{exact:true}).waitFor();
   assert.equal(await copyExecution.isDisabled(),true);
   await approval.check();
   assert.equal(await copyExecution.isEnabled(),true);
