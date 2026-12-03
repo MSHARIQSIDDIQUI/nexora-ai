@@ -314,3 +314,12 @@ def crm_quotation(body:CRMQuote):
 def crm_invoice(body:CRMQuote):
     with local_crm() as c:
         return Response(quotation(c,body,invoice=True),media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",headers={"Content-Disposition":"attachment; filename=draft-invoice.docx"})
+
+class CRMFields(BaseModel):
+    fields:dict[str,str]
+@app.get("/v1/crm/customers/{key}/fields")
+def crm_fields(key:str):
+    with local_crm() as c: return c.custom_fields(key)
+@app.put("/v1/crm/customers/{key}/fields")
+def crm_set_fields(key:str,body:CRMFields):
+    with local_crm() as c: c.set_custom_fields(key,body.fields); return {"updated":True}
