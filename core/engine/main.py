@@ -163,3 +163,13 @@ from reference_design import ReferenceInput, inspect_reference
 @app.post("/v1/design/reference")
 def analyze_reference(source: ReferenceInput):
     return inspect_reference(source)
+
+from visual_assets import typography_catalog, visual_catalog
+
+@app.get("/v1/design/typography")
+def design_typography():
+    return {"pairings":typography_catalog()}
+
+@app.get("/v1/design/assets")
+def design_assets():
+    return visual_catalog()
