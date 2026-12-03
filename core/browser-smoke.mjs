@@ -158,6 +158,34 @@ try {
   await shop.getByRole('link',{name:'Download reusable backend starter'}).click();
   assert.equal((await starter).suggestedFilename(),'nexora-commerce-starter.zip');
   console.log('PASS demo commerce checkout, failure, stock deduction and starter download at viewport',width);
+  await page.locator('#panel-crm-studio').getByRole('button',{name:'Show workspace'}).click();
+  const crm=page.locator('#panel-crm-studio');
+  const client='Synthetic CRM '+width+' '+Date.now();
+  await crm.getByLabel('Name',{exact:true}).fill(client);
+  await crm.getByRole('button',{name:'Add customer',exact:true}).click();
+  await crm.getByText(client,{exact:true}).first().waitFor();
+  await crm.getByLabel('Customer',{exact:true}).selectOption({label:client});
+  await crm.getByLabel('Opportunity title').fill(client+' opportunity');
+  await crm.getByLabel('Estimated amount').fill('123.45');
+  await crm.getByRole('button',{name:'Add opportunity',exact:true}).click();
+  const opportunity=crm.locator('article').filter({hasText:client+' opportunity'});
+  await opportunity.waitFor();
+  await opportunity.getByLabel('Stage').selectOption('Won');
+  await crm.getByRole('button',{name:'Load / refresh CRM'}).waitFor();
+  await crm.getByText('Create quotation',{exact:true}).click();
+  await crm.getByLabel('Quotation customer').selectOption({label:client});
+  await crm.getByLabel('Quotation reference').fill('TEST-'+width);
+  await crm.getByLabel('Quotation items').fill('Service | 2 | 20.00');
+  const quotationDownload=page.waitForEvent('download');
+  await crm.getByRole('button',{name:'Download quotation Word document'}).click();
+  assert.equal((await quotationDownload).suggestedFilename(),'quotation.docx');
+  for(const [label,filename] of [['Download CRM Excel report','crm-report.xlsx'],['Download reusable CRM backend starter','nexora-crm-starter.zip']]){
+    const d=page.waitForEvent('download');
+    await crm.getByRole('link',{name:label,exact:true}).click();
+    assert.equal((await d).suggestedFilename(),filename);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('PASS CRM customer, opportunity, quotation, report and starter at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
