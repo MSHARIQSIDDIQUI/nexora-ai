@@ -355,3 +355,15 @@ class SEOInput(BaseModel):
 def seo_audit_endpoint(body:SEOInput):
     try: return audit_seo(body.html)
     except ValueError as exc: raise HTTPException(status_code=422,detail=str(exc)) from None
+
+from seo_fetch import fetch_page
+import http.client
+class SEOLiveInput(BaseModel):
+    url:str=Field(min_length=1,max_length=2048)
+    approved:Literal[True]
+@app.post("/v1/seo/live")
+def seo_live(body:SEOLiveInput):
+    try:
+        return {"source":body.url,"retrieval":"direct HTTPS","audit":audit_seo(fetch_page(body.url))}
+    except (ValueError,OSError,http.client.HTTPException) as exc:
+        raise HTTPException(status_code=422,detail=str(exc)[:300]) from None
