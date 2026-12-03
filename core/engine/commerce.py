@@ -16,10 +16,10 @@ class CheckoutInput(BaseModel):
     lines: list[CartLine] = Field(min_length=1,max_length=100)
     currency: Literal["USD","GBP","EUR","PKR","AED","CAD","AUD","SAR"]="USD"
     discount_type: Literal["percent","fixed"]="percent"
-    discount: Decimal = Field(default=0,ge=0,le=1000000,decimal_places=2)
-    tax_rate: Decimal = Field(default=0,ge=0,le=100,decimal_places=2)
+    discount: Decimal = Field(default=Decimal("0"),ge=0,le=1000000,decimal_places=2)
+    tax_rate: Decimal = Field(default=Decimal("0"),ge=0,le=100,decimal_places=2)
     tax_mode: Literal["inclusive","exclusive"]="exclusive"
-    shipping: Decimal = Field(default=0,ge=0,le=1000000,decimal_places=2)
+    shipping: Decimal = Field(default=Decimal("0"),ge=0,le=1000000,decimal_places=2)
     shipping_taxable: bool = False
 
 def quote(cart: CheckoutInput):
