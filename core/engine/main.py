@@ -233,3 +233,13 @@ def cloud_generate(request: CloudInput):
         raise HTTPException(status_code=403,detail="Cloud AI disabled or provider not configured")
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         raise HTTPException(status_code=502,detail="Provider request failed; check model, quota and provider configuration. No automatic retry.")
+
+from report_consolidation import build_report
+class ReportInput(BaseModel):
+    files: list[str] = Field(min_length=1,max_length=20)
+@app.post("/v1/reports/consolidate")
+def consolidate_report(body: ReportInput):
+    try:
+        return Response(build_report(body.files),media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from None
