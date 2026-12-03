@@ -46,3 +46,13 @@ class CRM:
         return [{"currency":c,"stage":s,"count":n,"amount":format(Decimal(v)/100,".2f")} for c,s,n,v in self.db.execute("SELECT currency,stage,COUNT(*),SUM(amount_minor) FROM opportunities GROUP BY currency,stage ORDER BY currency,stage")]
     def due(self,through:date):
         return self.db.execute("SELECT id,customer_id,title,follow_up FROM opportunities WHERE follow_up<=? AND stage NOT IN ('Won','Lost') ORDER BY follow_up,id",(through.isoformat(),)).fetchall()
+
+    def customers(self,query=""):
+        pattern="%"+query.replace("!","!!").replace("%","!%").replace("_","!_")+"%"
+        return [dict(zip(("id","name","email","company"),row)) for row in self.db.execute("SELECT id,name,email,company FROM customers WHERE name LIKE ? ESCAPE '!' OR company LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!' ORDER BY name,id LIMIT 500",(pattern,pattern,pattern))]
+    def update_customer(self,key,c:Customer):
+        if not c.name.strip(): raise ValueError("Customer name required")
+        with self.db:
+            if self.db.execute("UPDATE customers SET name=?,email=?,company=? WHERE id=?",(c.name.strip(),c.email,c.company,key)).rowcount!=1: raise ValueError("Unknown customer")
+    def opportunities(self):
+        return [dict(zip(("id","customer_id","title","amount","currency","stage","follow_up"),(i,c,t,format(Decimal(a)/100,".2f"),u,s,f))) for i,c,t,a,u,s,f in self.db.execute("SELECT id,customer_id,title,amount_minor,currency,stage,follow_up FROM opportunities ORDER BY title,id LIMIT 500")]
