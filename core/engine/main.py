@@ -2,14 +2,14 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from processor import sales_summary
 
-app = FastAPI(title="Nexora Local Engine", version="0.4.0")
+app = FastAPI(title="Nexora Local Engine", version="0.26.1")
 
 class SalesInput(BaseModel):
     csv: str = Field(max_length=1000000)
 
 @app.get("/health")
 def health():
-    return {"status":"ok","version":"0.4.0","ai_enabled":False}
+    return {"status":"ok","version":"0.26.1","ai_enabled":False}
 
 @app.post("/v1/sales/summary")
 def summarize(body: SalesInput):
