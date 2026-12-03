@@ -243,3 +243,16 @@ def consolidate_report(body: ReportInput):
         return Response(build_report(body.files),media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from None
+
+from catalogue import Catalogue, Selection, price_cart
+from commerce import CheckoutInput
+class DemoCartInput(BaseModel):
+    catalogue: Catalogue
+    selections: list[Selection] = Field(min_length=1,max_length=100)
+    options: CheckoutInput
+@app.post("/v1/commerce/demo-quote")
+def demo_cart(body: DemoCartInput):
+    try:
+        return price_cart(body.catalogue,body.selections,**body.options.model_dump(exclude={"lines"}))
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from None
