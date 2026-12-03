@@ -78,3 +78,17 @@ def generate_pdf(body: DocumentInput):
     except ValueError as exc:
         raise HTTPException(status_code=422,detail=str(exc)) from None
     return Response(data,media_type="application/pdf",headers={"Content-Disposition":"attachment; filename=nexora-report.pdf"})
+
+from data_cleaning import clean_csv
+
+class CleaningInput(BaseModel):
+    csv: str = Field(max_length=1000000)
+    trim: bool = True
+    deduplicate: bool = True
+
+@app.post("/v1/data/clean")
+def clean_data(body: CleaningInput):
+    try:
+        return clean_csv(body.csv,body.trim,body.deduplicate)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from None
