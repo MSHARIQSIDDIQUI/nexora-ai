@@ -342,3 +342,8 @@ def crm_backup_download():
 @app.post("/v1/crm/restore")
 def crm_restore(body:CRMRestore):
     with local_crm() as c: restore_backup(c,body.backup); return {"restored":True}
+
+from crm_export import crm_starter
+@app.get("/v1/crm/starter")
+def crm_starter_download():
+    return Response(crm_starter(),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-crm-starter.zip"})
