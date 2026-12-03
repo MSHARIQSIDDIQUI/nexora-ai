@@ -104,6 +104,8 @@ try {
    assert.equal(await tests.getByLabel('Client brief',{exact:true}).inputValue(),name+' requirements');
    assert.equal(await delivery.getByRole('button',{name:'Export reviewed delivery ZIP'}).isDisabled(),true);
   }
+  const aiFixture={brief:'Synthetic B requirements',criteria:'Reconcile totals',constraints:'No paid APIs',context:'Retest negative values',kind:'Repair'};
+  await page.evaluate(x=>localStorage.setItem('nexora-ai-context-v1:'+localStorage.getItem('nexora-active-project-v1'),JSON.stringify(x)),aiFixture);
   await workspace.getByText('Complete selected project backup',{exact:true}).click();
   const backupDownload=page.waitForEvent('download');
   await workspace.getByRole('button',{name:'Download complete project backup'}).click();
@@ -112,6 +114,7 @@ try {
   const saved=JSON.parse(bytes.toString());
   assert.equal(saved.format,'nexora-full-project-v1');
   assert.equal(saved.record.title,'Synthetic B');
+  assert.deepEqual(saved.aiContext,aiFixture);
   assert.equal(JSON.parse(saved.handoff.source).files[0].content,'Synthetic B');
   await workspace.getByLabel('Restore complete project',{exact:true}).setInputFiles({name:'backup.json',mimeType:'application/json',buffer:bytes});
   await workspace.getByRole('status').filter({hasText:'Project restored.'}).waitFor();
@@ -121,6 +124,13 @@ try {
   assert.equal(JSON.parse(await custom.getByLabel('AI source bundle JSON').inputValue()).files[0].content,'Synthetic B');
   const restored=await page.evaluate(id=>JSON.parse(localStorage.getItem('nexora-project-handoff-v1:'+id)),restoredId);
   assert.equal(restored.report,'');
+  assert.deepEqual(await page.evaluate(id=>JSON.parse(localStorage.getItem('nexora-ai-context-v1:'+id)),restoredId),aiFixture);
+  const invalidAI=structuredClone(saved);
+  invalidAI.aiContext.kind='Invalid stage';
+  await workspace.getByLabel('Restore complete project',{exact:true}).setInputFiles({name:'invalid-ai.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(invalidAI))});
+  await workspace.getByRole('status').filter({hasText:'Invalid AI execution stage'}).waitFor();
+  assert.equal(await workspace.getByLabel('Selected project').inputValue(),restoredId);
+  console.log('PASS AI context backup, independent restore and invalid stage rejection at viewport',width);
   const bad=structuredClone(saved);
   bad.handoff.source=JSON.stringify({files:[{path:'../escape.txt',content:'invalid'}]});
   await workspace.getByLabel('Restore complete project',{exact:true}).setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bad))});
