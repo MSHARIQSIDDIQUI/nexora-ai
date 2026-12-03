@@ -1,6 +1,6 @@
 import React,{useState} from "react";
 import {readRevisions,saveRevision,removeRevision,type Snapshot} from "./websiteRevisions";
-const presets=["luxury-editorial","technology","swiss","bento","cinematic","organic","brutalist","corporate"];
+const presets=["luxury-editorial","technology","swiss","bento","cinematic","organic","brutalist","corporate","heritage","coastal","monochrome","botanical","industrial","medical","academic","culinary","sport","playful","gallery","night","desert","nordic","romantic","civic","retro","financial","journal","hospitality","urban","eco"];
 export default function WebsiteStudio(){
  const [business,B]=useState(""),[title,T]=useState(""),[description,D]=useState(""),[contact,C]=useState(""),[services,S]=useState(""),[preset,P]=useState(presets[0]),[hero,H]=useState("editorial"),[nav,N]=useState("classic"),[layout,L]=useState("grid"),[approved,A]=useState(false),[width,W]=useState("100%"),[preview,V]=useState(""),[error,E]=useState(""),[busy,Q]=useState(false),[warnings,U]=useState<string[]>([]);
  const [extraPages,EP]=useState(""),[generatedPages,GP]=useState<Record<string,string>>({}),[pageCss,PC]=useState("");
