@@ -303,3 +303,9 @@ def crm_stage(key:str,body:CRMStage):
 @app.get("/v1/crm/summary")
 def crm_summary():
     with local_crm() as c: return {"pipeline":c.pipeline(),"due":c.due(date.today())}
+
+from crm_quote import CRMQuote, quotation
+@app.post("/v1/crm/quotation")
+def crm_quotation(body:CRMQuote):
+    with local_crm() as c:
+        return Response(quotation(c,body),media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",headers={"Content-Disposition":"attachment; filename=quotation.docx"})
