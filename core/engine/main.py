@@ -28,3 +28,13 @@ def inventory(capacity: int = 50):
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition": "attachment; filename=nexora-inventory.xlsx"})
+
+from financial import financial_template
+
+@app.get("/v1/financial/template")
+def financial(year: int):
+    try:
+        data = financial_template(year)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition":"attachment; filename=nexora-financial.xlsx"})
