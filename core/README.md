@@ -1,2 +1,5 @@
 # Nexora AI Core v0.1
 Development-only React/TypeScript/Vite shell. Run npm install, npm run build, npm run dev from core/. Existing applications remain separate; links do not migrate or share data. No backend, offline service worker, AI execution or paid APIs yet. Validate links, responsive layouts, search, palette persistence and production build before deployment. Preserve existing main branch. Future modules require benchmark evidence, explicit dependency/licensing review and acceptance tests.
+
+## Windows guided startup (development preview)
+Install Python 3.10+ and Node.js 22+ first. Extract the repository and open core. Run setup-windows.bat once, then start-windows.bat. Wait for both local servers and open http://127.0.0.1:4173. Close both server windows to stop. Keep the backend on localhost; never expose it publicly. Setup downloads dependencies only after confirmation. Cloud AI remains disabled unless explicitly configured. Windows scripts require testing on Windows; Linux CI does not validate them.
