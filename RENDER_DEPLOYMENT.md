@@ -1,0 +1,2 @@
+# Private hosted pilot
+Select nexora-core-v0.1, Docker, repository root, Dockerfile ./Dockerfile, Free instance. Set NEXORA_HOST_PASSWORD to a random unique password of at least 24 characters. Login owner. Use HTTPS. Both AI model endpoints disabled; manual AI workflow remains. CRM storage ephemeral; export backups. Single owner only; no sensitive data or production security certification. Deploy only after tests pass.
