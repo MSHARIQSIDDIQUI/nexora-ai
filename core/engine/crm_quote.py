@@ -10,12 +10,12 @@ class CRMQuote(BaseModel):
     terms: str = Field(default="",max_length=4000)
     checkout: CheckoutInput
 
-def quotation(crm,body:CRMQuote):
+def quotation(crm,body:CRMQuote,invoice=False):
     customer=crm.db.execute("SELECT name,company,email FROM customers WHERE id=?",(body.customer_id,)).fetchone()
     if customer is None: raise ValueError("Unknown customer")
     totals=quote(body.checkout)
     doc=Document()
-    doc.add_heading("Quotation",0)
+    doc.add_heading("Draft invoice" if invoice else "Quotation",0)
     doc.add_paragraph("Reference: "+body.reference)
     doc.add_paragraph("\n".join(x for x in customer if x))
     table=doc.add_table(rows=1,cols=3)
@@ -26,7 +26,7 @@ def quotation(crm,body:CRMQuote):
     doc.add_heading("Calculation summary ("+body.checkout.currency+")",1)
     for key,value in totals.items():
         if key not in ("payment_status","currency"): doc.add_paragraph(str(key).replace("_"," ").capitalize()+": "+str(value))
-    doc.add_paragraph("Quotation only. No payment processed.")
+    doc.add_paragraph("Draft invoice. Payment not recorded; review before issuing." if invoice else "Quotation only. No payment processed.")
     if body.terms:
         doc.add_heading("Terms",1)
         doc.add_paragraph(body.terms)
