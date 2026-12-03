@@ -206,6 +206,7 @@ try {
   handoff.search = new URLSearchParams({lead_name:'Synthetic & Partners',lead_website:'https://example.com/'}).toString();
   handoff.hash = 'seo-studio';
   await page.goto(handoff.href);
+  await page.evaluate(()=>localStorage.removeItem('nexora-seo-candidates-v1'));
   const intake=page.locator('#panel-seo-studio');
   await intake.getByText('Load a discovered business',{exact:true}).click();
   assert.equal(await intake.getByLabel('Business name',{exact:true}).inputValue(),'Synthetic & Partners');
@@ -219,6 +220,22 @@ try {
   await intake.getByText('Review client proposal draft',{exact:true}).click();
   assert.match(await intake.locator('textarea[readonly]').inputValue(),/Business: Synthetic & Partners/);
   console.log('PASS lead handoff, permission gate and personalized proposal at viewport',width);
+  for(let i=0;i<2;i++) await intake.getByRole('button',{name:'Save as CRM review candidate'}).click();
+  await intake.getByText('CRM review candidate saved',{exact:true}).waitFor();
+  const candidates=await page.evaluate(()=>JSON.parse(localStorage.getItem('nexora-seo-candidates-v1')));
+  assert.equal(candidates.length,1);
+  assert.equal(candidates[0].amount,null);
+  assert.equal(candidates[0].stage,'New');
+  assert.equal(candidates[0].business,'Synthetic & Partners');
+  assert.ok(candidates[0].audit.findings.length);
+  await page.reload();
+  const review=page.locator('#panel-crm-studio');
+  await review.getByRole('button',{name:'Show workspace'}).click();
+  await review.getByText('SEO opportunity review (1)',{exact:true}).click();
+  await review.getByText('Synthetic & Partners',{exact:true}).waitFor();
+  await review.getByText('Review proposal and evidence',{exact:true}).click();
+  assert.match(await review.locator('pre').innerText(),/Business: Synthetic & Partners/);
+  console.log('PASS CRM candidate deduplication, evidence and persistence at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
