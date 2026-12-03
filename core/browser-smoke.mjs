@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 const browser=await chromium.launch({headless:true});
 try {
  for(const width of [390,768,1440]){
@@ -103,6 +104,29 @@ try {
    assert.equal(await tests.getByLabel('Client brief',{exact:true}).inputValue(),name+' requirements');
    assert.equal(await delivery.getByRole('button',{name:'Export reviewed delivery ZIP'}).isDisabled(),true);
   }
+  await workspace.getByText('Complete selected project backup',{exact:true}).click();
+  const backupDownload=page.waitForEvent('download');
+  await workspace.getByRole('button',{name:'Download complete project backup'}).click();
+  const backup=await backupDownload;
+  const bytes=await readFile(await backup.path());
+  const saved=JSON.parse(bytes.toString());
+  assert.equal(saved.format,'nexora-full-project-v1');
+  assert.equal(saved.record.title,'Synthetic B');
+  assert.equal(JSON.parse(saved.handoff.source).files[0].content,'Synthetic B');
+  await workspace.getByLabel('Restore complete project',{exact:true}).setInputFiles({name:'backup.json',mimeType:'application/json',buffer:bytes});
+  await workspace.getByRole('status').filter({hasText:'Project restored.'}).waitFor();
+  const restoredId=await workspace.getByLabel('Selected project').inputValue();
+  assert.notEqual(restoredId,options.find(o=>o.text==='Synthetic B').value);
+  await workspace.getByRole('button',{name:'Activate project brief and handoff'}).click();
+  assert.equal(JSON.parse(await custom.getByLabel('AI source bundle JSON').inputValue()).files[0].content,'Synthetic B');
+  const restored=await page.evaluate(id=>JSON.parse(localStorage.getItem('nexora-project-handoff-v1:'+id)),restoredId);
+  assert.equal(restored.report,'');
+  const bad=structuredClone(saved);
+  bad.handoff.source=JSON.stringify({files:[{path:'../escape.txt',content:'invalid'}]});
+  await workspace.getByLabel('Restore complete project',{exact:true}).setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bad))});
+  await workspace.getByRole('status').filter({hasText:'Source validation failed'}).waitFor();
+  assert.equal(await workspace.getByLabel('Selected project').inputValue(),restoredId);
+  console.log('PASS full project backup, independent restore and invalid source rejection at viewport',width);
   await workspace.getByRole('button',{name:'Deactivate project'}).click();
   assert.match(await custom.getByLabel('Custom client requirements').inputValue(),/Double numeric input/);
   assert.deepEqual(errors,[]);
