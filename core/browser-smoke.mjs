@@ -6,6 +6,7 @@ try {
   const page=await browser.newPage({viewport:{width,height:900},acceptDownloads:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:4173/');
+  await page.locator('#panel-website-studio').getByRole('button',{name:'Show workspace'}).click();
   const studio=page.locator('#website-studio');
   await studio.getByLabel('Business',{exact:true}).fill('Synthetic boutique');
   await studio.getByLabel('Headline').fill('Elegant design');
@@ -34,6 +35,7 @@ try {
   assert.equal((await multiDownload).suggestedFilename(),'nexora-website.zip');
   assert.deepEqual(errors,[]);
   console.log('PASS multi-page preview and ZIP download at viewport',width);
+  await page.locator('#panel-custom-project').getByRole('button',{name:'Show workspace'}).click();
   const custom=page.locator('#custom-project');
   const bundle={files:[{path:'index.html',content:'<html><body><h1>Test calculator</h1><label>Amount<input id="amount" type="number"></label><button id="calc">Calculate</button><output id="result"></output></body></html>'},{path:'app.js',content:'document.getElementById("calc").addEventListener("click",()=>{document.getElementById("result").textContent=String(Number(document.getElementById("amount").value)*2)})'}]};
   await custom.getByLabel('AI source bundle JSON').fill(JSON.stringify(bundle));
