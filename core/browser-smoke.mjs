@@ -274,6 +274,29 @@ try {
   assert.equal(refreshed[0].notes,'Synthetic review note');
   console.log('PASS candidate editing and evidence refresh preservation at viewport',width);
   console.log('PASS CRM candidate deduplication, evidence and persistence at viewport',width);
+  const ai=page.locator('#panel-chatgpt-execution');
+  await ai.getByRole('button',{name:'Show workspace'}).click();
+  await page.evaluate(()=>localStorage.setItem('nexora-active-project-v1','synthetic-ai-a'));
+  await ai.getByText('Active project context',{exact:false}).waitFor();
+  await ai.getByLabel('Client requirements',{exact:true}).fill('Build synthetic report');
+  await ai.getByLabel('Acceptance criteria',{exact:true}).fill('Totals reconcile');
+  await ai.getByLabel('Project constraints',{exact:true}).fill('No paid APIs');
+  await ai.getByLabel('Execution stage',{exact:true}).selectOption('Test');
+  await ai.getByLabel('Relevant context or test failures').fill('Check negative values');
+  await ai.getByRole('button',{name:'Save execution context'}).click();
+  await ai.getByText('Execution context saved locally',{exact:true}).waitFor();
+  const prompt=await ai.getByLabel('Prepared execution task').inputValue();
+  for(const phrase of ['Totals reconcile','No paid APIs','Check negative values','Never mark a requirement passed without observed evidence'])assert.ok(prompt.includes(phrase));
+  await page.evaluate(()=>localStorage.setItem('nexora-active-project-v1','synthetic-ai-b'));
+  await ai.getByLabel('Client requirements',{exact:true}).filter({}).waitFor();
+  await page.waitForFunction(()=>document.querySelector('#panel-chatgpt-execution textarea')?.value==='');
+  await ai.getByLabel('Client requirements',{exact:true}).fill('Different project');
+  await ai.getByRole('button',{name:'Save execution context'}).click();
+  await page.evaluate(()=>localStorage.setItem('nexora-active-project-v1','synthetic-ai-a'));
+  await ai.getByText('Saved execution context loaded',{exact:true}).waitFor();
+  assert.equal(await ai.getByLabel('Client requirements',{exact:true}).inputValue(),'Build synthetic report');
+  assert.equal(await ai.getByLabel('Execution stage',{exact:true}).inputValue(),'Test');
+  console.log('PASS AI prompt, context persistence and project isolation at viewport',width);
   await page.close();
  }
 }finally{await browser.close()}
