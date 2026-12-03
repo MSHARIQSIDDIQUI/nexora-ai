@@ -1,0 +1,32 @@
+name: SEO live retrieval pilot
+on:
+  workflow_dispatch:
+  push:
+    branches: [nexora-core-v0.1]
+    paths: ['.github/workflows/seo-live-pilot.yml']
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Retrieve public example page and verify evidence
+        working-directory: core/engine
+        run: |
+          python - <<'PY'
+          from seo_fetch import fetch_page
+          from seo_audit import audit_seo
+          url = "https://example.com/"
+          html = fetch_page(url)
+          assert "Example Domain" in html
+          report = audit_seo(html)
+          assert len(report["findings"]) == 12
+          print("PASS actual HTTPS retrieval:", url)
+          print("HTML bytes:", report["observations"]["html_bytes"])
+          print("Review flags:", report["review_count"])
+          PY
