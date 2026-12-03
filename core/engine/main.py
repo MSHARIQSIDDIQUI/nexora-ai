@@ -323,3 +323,9 @@ def crm_fields(key:str):
 @app.put("/v1/crm/customers/{key}/fields")
 def crm_set_fields(key:str,body:CRMFields):
     with local_crm() as c: c.set_custom_fields(key,body.fields); return {"updated":True}
+
+from crm_report import crm_report
+@app.get("/v1/crm/report")
+def crm_report_download():
+    with local_crm() as c:
+        return Response(crm_report(c),media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",headers={"Content-Disposition":"attachment; filename=crm-report.xlsx"})
