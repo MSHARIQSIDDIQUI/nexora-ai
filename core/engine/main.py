@@ -216,3 +216,20 @@ def local_generate(request: LocalAIInput):
         return generate_local(request)
     except (OSError, ValueError, urllib.error.URLError):
         raise HTTPException(status_code=503, detail="Local model unavailable or invalid response. Start Ollama and install a suitable model separately.")
+
+
+from cloud_ai import CloudInput, configured, generate_cloud
+import os
+
+@app.get("/v1/ai/cloud/status")
+def cloud_status():
+    return {"enabled":os.getenv("NEXORA_ENABLE_CLOUD_AI")=="1","configured":configured()}
+
+@app.post("/v1/ai/cloud/generate")
+def cloud_generate(request: CloudInput):
+    try:
+        return generate_cloud(request)
+    except PermissionError:
+        raise HTTPException(status_code=403,detail="Cloud AI disabled or provider not configured")
+    except (OSError, ValueError, KeyError, IndexError, TypeError):
+        raise HTTPException(status_code=502,detail="Provider request failed; check model, quota and provider configuration. No automatic retry.")
