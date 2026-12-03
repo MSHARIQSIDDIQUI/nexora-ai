@@ -139,3 +139,21 @@ from client_brief import ClientBrief, prepare_brief
 @app.post("/v1/design/brief")
 def design_brief(brief: ClientBrief):
     return prepare_brief(brief)
+
+from website import WebsiteInput, compose, website_zip
+from fastapi import HTTPException, Response
+
+@app.post("/v1/website/compose")
+def compose_website(site: WebsiteInput):
+    try:
+        html,css,warnings=compose(site)
+        return {"html":html,"css":css,"warnings":warnings}
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
+
+@app.post("/v1/website/export")
+def export_website(site: WebsiteInput):
+    try:
+        return Response(website_zip(site),media_type="application/zip",headers={"Content-Disposition":"attachment; filename=nexora-website.zip"})
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from exc
