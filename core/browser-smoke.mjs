@@ -342,6 +342,105 @@ try {
     assert.ok(actual.every(c=>typeof c.scope==='string'&&c.scope.length>0));
   }
   console.log('PASS 14 dedicated capability selection cases at viewport',width);
+
+  const prepare = ai.getByRole('button',{name:'Prepare capability assessment'});
+  const validate = ai.getByRole('button',{name:'Validate capability assessment'});
+  const copyExecution = ai.getByRole('button',{name:'Copy execution task'});
+  const preparedExecution = ai.getByLabel('Prepared execution task');
+  const responseInput = ai.getByLabel('Capability assessment response (JSON)');
+  const approval = ai.getByRole('checkbox',{name:/approve this assessment/});
+  async function prepareAssessment(brief){
+    await ai.getByLabel('Client requirements',{exact:true}).fill(brief);
+    await prepare.click();
+    const analysis = await ai.getByLabel('Capability assessment prompt',{exact:true}).inputValue();
+    assert.match(analysis,/explicitly excluded work/);
+    assert.match(analysis,/no live payments/);
+    assert.ok(analysis.includes(JSON.stringify(brief)));
+    assert.ok(analysis.includes('Totals reconcile'));
+    assert.ok(analysis.includes('No paid APIs'));
+    assert.ok(analysis.includes('Check negative values'));
+    assert.equal(await copyExecution.isDisabled(),true);
+    assert.equal(await preparedExecution.inputValue(),'');
+    return JSON.parse(analysis.split('Schema example: ')[1].split('\n')[0]).requestId;
+  }
+  async function importResponse(value){
+    await responseInput.fill(typeof value==='string'?value:JSON.stringify(value));
+    await validate.click();
+  }
+  const row = (requirement,disposition,capabilities,gap,limitation,quote) =>
+    ({requirement,disposition,capabilities,gap,limitation,evidence:[{source:'brief',quote}]});
+  const booking = 'Guests should reserve rooms without double bookings.';
+  const requestId = await prepareAssessment(booking);
+  const bookings = {requestId,requirements:[
+    row('Store room reservations','partial',['SQL Studio'],'Transactional booking logic','SQLite schema generation covers data modelling only','reserve rooms'),
+    row('Prevent concurrent double bookings','missing',[],'Concurrency-safe booking service','Requires a custom runtime and integration tests','without double bookings'),
+  ]};
+  await importResponse(bookings);
+  await ai.getByRole('heading',{name:'Requirement mapping'}).waitFor();
+  await ai.getByText('Transactional booking logic',{exact:false}).waitFor();
+  await ai.getByText('Concurrency-safe booking service',{exact:false}).waitFor();
+  assert.equal(await copyExecution.isDisabled(),true);
+  await approval.check();
+  assert.equal(await copyExecution.isEnabled(),true);
+  assert.match(await preparedExecution.inputValue(),/SQLite schema generation covers data modelling only/);
+  assert.match(await preparedExecution.inputValue(),/without double bookings/);
+  await validate.click();
+  assert.equal(await approval.isChecked(),false);
+  const invalidCases = [
+    ['{','valid JSON'],
+    [{...bookings,requestId:'another-request'},'different assessment request'],
+    [{...bookings,requirements:[]},'invalid number of entries'],
+    [{...bookings,approved:true},'Unexpected assessment fields'],
+    [{...bookings,requirements:[{...bookings.requirements[0],capabilities:['Imaginary Studio']}]},'Unknown assessment option'],
+    [{...bookings,requirements:[{...bookings.requirements[1],gap:''}]},'Assessment text'],
+    [{...bookings,requirements:[{...bookings.requirements[0],evidence:[{source:'brief',quote:'invented evidence'}]}]},'Evidence quote was not found'],
+    [{...bookings,requirements:[{...bookings.requirements[1],capabilities:['Website Studio']}]},'invalid number of entries'],
+  ];
+  for(const [value,reason] of invalidCases){
+    await importResponse(value);
+    await ai.getByRole('status').filter({hasText:reason}).waitFor();
+    assert.equal(await approval.count(),0);
+    assert.equal(await copyExecution.isDisabled(),true);
+  }
+  await importResponse(bookings);
+  await approval.check();
+  const ambiguous = 'No website or checkout. Give customers a portal, format undecided.';
+  const ambiguousId = await prepareAssessment(ambiguous);
+  await importResponse(bookings);
+  await ai.getByRole('status').filter({hasText:'different assessment request'}).waitFor();
+  const ambiguousResponse = {requestId:ambiguousId,requirements:[
+    row('Website and checkout','excluded',[],'','Explicitly out of scope','No website or checkout'),
+    row('Customer portal','unclear',[],'Decide how customers access the portal','Could be a shared document or an authenticated application','portal, format undecided'),
+  ]};
+  await importResponse(ambiguousResponse);
+  await ai.getByText('Fit · excluded',{exact:true}).waitFor();
+  await ai.getByText('Fit · unclear',{exact:true}).waitFor();
+  await approval.check();
+  await ai.getByLabel('Acceptance criteria',{exact:true}).fill('Changed criterion');
+  assert.equal(await approval.count(),0);
+  assert.equal(await responseInput.count(),0);
+  assert.doesNotMatch(await preparedExecution.inputValue(),/human-reviewed capability assessment/);
+  await ai.getByLabel('Acceptance criteria',{exact:true}).fill('Totals reconcile');
+  const isolationId = await prepareAssessment(ambiguous);
+  const priorProjectResponse = {...ambiguousResponse,requestId:isolationId};
+  await importResponse(priorProjectResponse);
+  await approval.check();
+  await page.evaluate(()=>localStorage.setItem('nexora-active-project-v1','synthetic-ai-b'));
+  await page.waitForFunction(()=>document.querySelector('#panel-chatgpt-execution textarea')?.value==='Different project');
+  assert.equal(await approval.count(),0);
+  await ai.getByLabel('Client requirements',{exact:true}).fill(ambiguous);
+  await prepare.click();
+  await importResponse(priorProjectResponse);
+  await ai.getByRole('status').filter({hasText:'different assessment request'}).waitFor();
+  await ai.getByRole('button',{name:'Use keyword fallback'}).click();
+  assert.match(await preparedExecution.inputValue(),/keyword suggestions only/);
+  assert.doesNotMatch(await preparedExecution.inputValue(),/human-reviewed capability assessment/);
+  await page.evaluate(()=>localStorage.setItem('nexora-active-project-v1','synthetic-ai-a'));
+  await page.waitForFunction(()=>document.querySelector('#panel-chatgpt-execution textarea')?.value==='Build synthetic report');
+  assert.equal(await approval.count(),0);
+  assert.equal(await responseInput.count(),0);
+  console.log('PASS semantic bridge fixtures: unfamiliar and negated briefs, 8 invalid responses, approval reset and project isolation at viewport',width);
+
   await page.close();
  }
 }finally{await browser.close()}
