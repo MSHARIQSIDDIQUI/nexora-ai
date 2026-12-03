@@ -42,6 +42,26 @@ jobs:
             await page.locator('#panel-'+id).waitFor({state:'visible'});
             assert.equal(await page.locator('.nx-tools > section:visible').count(),1);
           }
+          await page.goto('http://127.0.0.1:4173/#orchestrator');
+          const coordinator=page.locator('#orchestrator');
+          await coordinator.getByRole('textbox',{name:'Client brief'}).fill('Synthetic data cleaning test');
+          const raw=coordinator.locator('textarea').nth(2);
+          await raw.fill(JSON.stringify([{id:'clean-1',kind:'clean',payload:{csv:'name,age\nAlice,30\nAlice,30'}}]));
+          await coordinator.getByRole('button',{name:'Validate jobs'}).click();
+          await coordinator.getByRole('checkbox',{name:'Approve these jobs'}).check();
+          await coordinator.getByRole('button',{name:'Execute ordered jobs'}).click();
+          await coordinator.getByText('All jobs generated.',{exact:false}).waitFor();
+          const download=page.waitForEvent('download');
+          await coordinator.getByRole('button',{name:'Download deliverable'}).click();
+          assert.equal((await download).suggestedFilename(),'nexora-clean.json');
+          await coordinator.getByText('Guided project stages and saved evidence',{exact:true}).click();
+          const guided=page.locator('#guided-project-stages');
+          await guided.getByRole('textbox',{name:'Project brief'}).fill('Synthetic audit');
+          await guided.getByRole('textbox',{name:'Stage evidence or documented blocker'}).fill('Synthetic test evidence');
+          await guided.getByRole('button',{name:'Record and advance'}).click();
+          await page.reload();
+          await coordinator.getByText('Guided project stages and saved evidence',{exact:true}).click();
+          await guided.getByText('1. Analysis — Recorded',{exact:true}).waitFor();
           await page.locator('.nx-top select').selectOption('Soft Ivory');
           await page.reload();
           assert.equal(await page.locator('main').getAttribute('data-palette'),'Soft Ivory');
