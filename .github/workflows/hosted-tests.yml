@@ -1,7 +1,7 @@
 name: Hosted acceptance tests
 on:
   push:
-    branches: [nexora-core-v0.1]
+    branches: [nexora-core-v0.1, nexora-production-rc]
     paths: ['Dockerfile', 'core/**', '.github/workflows/hosted-tests.yml']
 permissions:
   contents: read
@@ -14,15 +14,30 @@ jobs:
       - name: Build and verify hosted service
         run: |
           set -eu
-          docker build -t nexora-test .
+          docker build --build-arg RENDER_GIT_COMMIT="$GITHUB_SHA" -t nexora-test .
           PASS=$(openssl rand -hex 24)
           docker run -d --name nexora-test -p 127.0.0.1:10000:10000 -e NEXORA_HOST_PASSWORD="$PASS" -e NEXORA_TEST_HTTP=1 nexora-test
           trap 'docker logs nexora-test; docker rm -f nexora-test' EXIT
           URL=http://127.0.0.1:10000
-          curl --retry 20 --retry-connrefused --retry-delay 1 -fsS "$URL/health"
+          ready=0
+          for attempt in $(seq 1 45); do
+            if curl --connect-timeout 2 --max-time 3 -fsS "$URL/health"; then ready=1; break; fi
+            test "$(docker inspect -f '{{.State.Running}}' nexora-test)" = true || exit 1
+            sleep 1
+          done
+          test "$ready" = 1
           check() { expected="$1"; shift; actual=$(curl -sS -o /tmp/nexora-response -w '%{http_code}' "$@"); test "$actual" = "$expected"; }
           check 401 "$URL/"
           check 401 "$URL/v1/crm/customers"
+          if [ "$GITHUB_REF_NAME" = nexora-production-rc ]; then
+            check 401 "$URL/v1/release"
+            check 200 -u "owner:$PASS" "$URL/v1/release"
+            python -c 'import json,os; r=json.load(open("/tmp/nexora-response")); assert r["version"]=="0.2.0-rc.1" and r["commit"]==os.environ["GITHUB_SHA"] and r["built_at"]!="not reported"'
+            check 401 "$URL/lead-intelligence/custom-search/"
+            check 200 -u "owner:$PASS" "$URL/lead-intelligence/custom-search/"
+            check 200 -u "owner:$PASS" "$URL/lead-intelligence/trends/"
+            check 200 -u "owner:$PASS" "$URL/lead-intelligence/"
+          fi
           check 401 -u owner:wrong "$URL/"
           check 200 -u "owner:$PASS" "$URL/"
           grep -q 'assets/' /tmp/nexora-response

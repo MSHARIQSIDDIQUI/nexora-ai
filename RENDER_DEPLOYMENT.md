@@ -1,2 +1,3 @@
-# Private hosted pilot
-Select nexora-core-v0.1, Docker, repository root, Dockerfile ./Dockerfile, Free instance. Set NEXORA_HOST_PASSWORD to a random unique password of at least 24 characters. Login owner. Use HTTPS. Both AI model endpoints disabled; manual AI workflow remains. CRM storage ephemeral; export backups. Single owner only; no sensitive data or production security certification. Deploy only after tests pass.
+# Private release candidate
+
+Use existing Render service only after both RC acceptance workflows pass and an owner smoke test succeeds. Repository MSHARIQSIDDIQUI/nexora-ai; branch nexora-production-rc; runtime Docker; repository root; Dockerfile ./Dockerfile; health /health; free instance. Existing NEXORA_HOST_PASSWORD must be at least 24 characters; username owner. Never put credentials in Git. Keep cloud AI disabled. Do not create a new paid service. Export CRM and browser-local records before moving from another origin or redeploying; CRM storage is ephemeral. Public preview remains a separate legacy preview and is not the release. No confidential client data in this single-owner pilot.

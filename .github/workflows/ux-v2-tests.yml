@@ -1,7 +1,7 @@
 name: UX V2 acceptance
 on:
   push:
-    branches: [nexora-ux-v2]
+    branches: [nexora-ux-v2, nexora-production-rc]
 permissions:
   contents: read
 jobs:
@@ -78,5 +78,15 @@ jobs:
           await page.locator('.nx-sidebar a[href="#website-studio"]').click();
           await page.locator('#panel-website-studio').waitFor({state:'visible'});
           assert.equal(await page.locator('.nx-sidebar').isVisible(),false);
+          if(process.env.GITHUB_REF_NAME==='nexora-production-rc'){
+            await page.goto('http://127.0.0.1:4173/lead-intelligence/custom-search/');
+            await page.getByRole('heading',{name:'Business Search',exact:true}).waitFor();
+            await page.locator('#browseCountry').waitFor();
+            await page.waitForFunction(()=>document.querySelector('#browseCountry').options.length>1&&!document.querySelector('#browseCountry').disabled,null,{timeout:30000});
+            await page.goto('http://127.0.0.1:4173/lead-intelligence/trends/');
+            await page.getByRole('heading',{name:'Nexora Trends',exact:true}).waitFor();
+            await page.goto('http://127.0.0.1:4173/lead-intelligence/');
+            await page.locator('#liveDiscovery').waitFor();
+          }
           await browser.close();
           JS

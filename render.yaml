@@ -3,7 +3,8 @@ services:
     name: nexora-core-private
     runtime: docker
     plan: free
-    branch: nexora-core-v0.1
+    branch: nexora-production-rc
+    autoDeploy: false
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:

@@ -33,6 +33,9 @@ async def app(scope, receive, send):
         valid = False
     if not valid:
         return await reply(401, "Authentication required", {"WWW-Authenticate": 'Basic realm="Nexora private pilot", charset="UTF-8"'})
+    if path == "/v1/release" and scope["method"] == "GET":
+        stamp = Path(__file__).with_name("build-time.txt")
+        return await JSONResponse({"version":"0.2.0-rc.1","commit":os.getenv("RENDER_GIT_COMMIT",os.getenv("NEXORA_BUILD_COMMIT","not reported")),"built_at":stamp.read_text().strip() if stamp.exists() else "not reported"})(scope, receive, secured_send)
     if path.rstrip("/") in ("/v1/ai/cloud/generate", "/v1/ai/local/generate"):
         return await reply(403, "Model execution disabled in free hosted pilot")
     if scope["method"] not in ("GET", "HEAD", "OPTIONS"):
