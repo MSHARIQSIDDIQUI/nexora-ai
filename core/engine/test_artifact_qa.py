@@ -5,6 +5,8 @@ from hashlib import sha256
 from openpyxl import load_workbook
 from inventory import inventory_template
 from artifact_qa import inspect_artifact
+import artifact_qa
+import external_checks
 
 import re
 import zipfile
@@ -55,6 +57,15 @@ def _strip_worksheet_dimensions(data):
     return output.getvalue()
 
 class ArtifactInspectionTests(unittest.TestCase):
+    def test_chart_package_path_variants_are_recognized(self):
+        for path in ("xl/charts/chart1.xml","xl/drawings/charts/chart1.xml"):
+            with self.subTest(path=path):
+                names={path}
+                self.assertTrue(artifact_qa._has_chart_part(names))
+                self.assertEqual(external_checks._chart_part_count(names),1)
+        self.assertFalse(artifact_qa._has_chart_part({"xl/drawings/drawing1.xml"}))
+        self.assertEqual(external_checks._chart_part_count({"xl/drawings/drawing1.xml"}),0)
+
     def test_inventory_generated_bytes_and_formula_contract(self):
         for capacity in (1,100,500):
             with self.subTest(capacity=capacity):
