@@ -78,7 +78,12 @@ $('audienceFile').addEventListener('change', async event => {
       return r;
     });
     const reportId = r => JSON.stringify(reportColumns.filter(key => key !== 'value').map(key => r[key]));
-    const merged = [...new Map([...reports, ...next].map(r => [reportId(r), r])).values()];
+    const incoming=new Map();
+    for(const r of next){const id=reportId(r);if(incoming.has(id)&&Number(incoming.get(id).value)!==Number(r.value))throw Error('Conflicting values for the same account, segment and reporting period. Resolve duplicates before import.');incoming.set(id,r);}
+    const previous=new Map(reports.map(r=>[reportId(r),r]));
+    const conflicts=[...incoming].filter(([id,r])=>previous.has(id)&&Number(previous.get(id).value)!==Number(r.value)).length;
+    if(conflicts&&!confirm('Replace '+conflicts+' existing aggregate values for identical reporting periods?'))throw Error('Import cancelled; existing reports unchanged.');
+    const merged = [...new Map([...reports, ...incoming.values()].map(r => [reportId(r), r])).values()];
     if (merged.length > 5000) throw Error('This browser workspace supports up to 5,000 social aggregate rows.');
     save(audienceKey, merged);
     reports = merged;

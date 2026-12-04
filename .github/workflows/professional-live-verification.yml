@@ -1,8 +1,8 @@
 name: Professional live provider verification
 on:
   push:
-    branches: [nexora-professional-v1]
-    paths: ['.github/workflows/professional-live-verification.yml', 'core/tests/professional-live-providers.mjs']
+    branches: [nexora-professional-v1, fix/research-intelligence]
+    paths: ['.github/workflows/professional-live-verification.yml', 'core/tests/professional-live-providers.mjs', 'core/public/lead-intelligence/fsa-discovery.js', 'core/public/lead-intelligence/custom-search/search.js']
   workflow_dispatch:
 permissions:
   contents: read

@@ -24,6 +24,9 @@
   const lookupStatus = $('lookupStatus');
   const count = $('liveCount');
   const results = $('liveResults');
+  const captureButton = document.createElement('button');
+  captureButton.type='button';captureButton.textContent='Save displayed businesses to project research';
+  exportButton.after(captureButton);
   let batch;
   let loadingArea = false;
   let checkingBatch = false;
@@ -304,6 +307,7 @@
     count.textContent = batch ? 'Showing ' + rows.length + ' of ' + total + ' matching FSA records' : '';
     batchButton.disabled = !rows.length || checkingBatch || loadingArea;
     exportButton.disabled = !rows.length || loadingArea;
+    captureButton.disabled = !rows.length || loadingArea;
     search.disabled = loadingArea;
     useSnapshot.disabled = loadingArea;
     fileInput.disabled = loadingArea;
@@ -370,6 +374,25 @@
     }, 'Reading ' + file.name + '…', true);
   });
 
+  captureButton.addEventListener('click', () => {
+    if(!batch||loadingArea)return;
+    const rows=visible().rows;
+    if(!rows.length||!confirm('Save '+rows.length+' displayed FSA businesses for private project research? No outreach will occur.'))return;
+    try{
+      const key='nexora-fsa-research-v1';
+      const prior=JSON.parse(localStorage.getItem(key)||'[]');
+      if(!Array.isArray(prior))throw Error('Invalid saved research');
+      const map=new Map(prior.filter(x=>x?.record?.id).map(x=>[x.record.id,x]));
+      for(const record of rows){
+        const match=checked.get(record.id);
+        const id='fsa:'+record.id;
+        map.set(id,{record:{id,name:record.name,category:'Restaurant / café / canteen',address:record.address,website:match?.website||'',phone:'',status:'unknown',release:batch.extractDate||'Not supplied',source:recordUrl(record.id),provider:'FSA',datasetSource:batch.source,retrievalMethod:batch.method,retrieved:batch.retrieved||'',websiteSource:match?.source||'',websiteBasis:match?.basis||'',websiteExtractDate:match?.date||'',attribution:fsaAttribution,licence:fsaLicence,websiteAttribution:match?.date?osmAttribution:'',websiteLicence:match?.date?osmLicence:''},websiteReview:'Unchecked',notes:'Source-listed record; current operation and website ownership not independently verified.',websiteFindings:match?.label||'Website unchecked'});
+      }
+      if(map.size>1000)throw Error('Research collection limit of 1,000 FSA records reached; export and clear before adding more.');
+      localStorage.setItem(key,JSON.stringify([...map.values()]));
+      lookupStatus.textContent='Saved '+rows.length+' FSA records for project research. Open Projects → Brief → Business intelligence.';
+    }catch(e){lookupStatus.textContent='Could not save research: '+e.message;}
+  });
   exportButton.addEventListener('click', () => {
     if (!batch) return;
     const headers = ['FHRS ID', 'Business', 'Address', 'Location', 'Website status', 'Website', 'Website source', 'Website match basis',

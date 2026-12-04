@@ -127,3 +127,11 @@ test("assessed project handoff keeps constraints and gaps, never transfers appro
  const p=readHandoff(raw);assert.equal(p.id,id);assert.equal(p.approved,false);assert.equal(p.reviewed,false);assert.equal(p.jobs.length,0);assert.equal(p.requirements.length,1);assert.equal(p.requirements[0].status,"Pending");assert.match(p.brief,/Confirm 100 rows/);assert.match(p.brief,/No paid services/);assert.match(p.brief,/EXCLUDED/);
  assert.throws(()=>readHandoff(JSON.stringify(makeHandoff(id,inputs,[{...rows[0],evidence:[{source:"criteria",quote:"fabricated"}]}]))),/Evidence quote/);
 });
+
+import {snapshotRows,createSnapshot,summarizeResearch,restoreResearch} from "../src/professionalResearch.ts";
+test("Research provenance and legacy snapshot compatibility",()=>{
+ const rows=snapshotRows("leads",[{record:{id:"fsa:1",name:"Synthetic FSA fixture",source:"https://ratings.food.gov.uk/business/1",release:"2026-01-01",provider:"FSA",datasetSource:"https://api.ratings.food.gov.uk/Establishments",retrievalMethod:"snapshot",websiteSource:"https://www.openstreetmap.org/node/1",website:"https://example.invalid",licence:"https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/"},websiteReview:"Unchecked"}]);
+ const snap=createSnapshot("leads",rows);assert.equal(snap.rows[0].provider,"FSA");assert.equal(snap.rows[0].retrievalMethod,"snapshot");assert.equal(summarizeResearch("leads",rows).listed,1);
+ const legacy={...snap,rows:rows.map(({provider,datasetSource,retrievalMethod,retrieved,websiteSource,websiteBasis,websiteExtractDate,attribution,licence,websiteAttribution,websiteLicence,...rest})=>rest)};
+ assert.equal(restoreResearch([legacy])[0].rows[0].provider,"");
+});

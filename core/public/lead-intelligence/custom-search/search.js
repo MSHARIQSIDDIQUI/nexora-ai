@@ -89,7 +89,7 @@ function renderResults() {
     const {detail, actions} = recordDetails(record);
     const save = button('Save to shortlist', () => {
       if (applyShortlist(record.id, current => current || {
-        record, stage: leadStages[0], websiteReview: websiteReviews[0], notes: '',
+        record:{...record,provider:"Overture",datasetSource:record.source,retrievalMethod:"Overture release query",retrieved:new Date().toISOString()}, stage: leadStages[0], websiteReview: websiteReviews[0], notes: '',
       }, record.name + ' saved.')) {
         actions.querySelector('a[href="#saved-leads"]')?.focus();
       }
@@ -160,6 +160,12 @@ function renderShortlist() {
         reviewedWebsite.setCustomValidity('Enter a website URL starting with https:// or http://.');
         reviewedWebsite.reportValidity();
         return;
+      }
+      if(review.value === 'Website verified' && (!safeWebsite || !findings.value.trim())) {
+        $('savedStatus').textContent='Enter the reviewed website URL and observed findings before recording a verified website.';return;
+      }
+      if(review.value === 'No website found' && !findings.value.trim()) {
+        $('savedStatus').textContent='Record the search scope and observed evidence. No website found is not proof that none exists.';return;
       }
       if (applyShortlist(record.id, current => current && {
         ...current, stage: stage.value, websiteReview: review.value, notes: notes.value.trim(),

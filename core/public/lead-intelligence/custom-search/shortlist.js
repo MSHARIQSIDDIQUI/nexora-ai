@@ -21,14 +21,14 @@ export function updateShortlist(id, change) {
 
 export function downloadLeadCsv(name, records, shortlist = false) {
   const headers = ['ID', 'Business', 'Category', 'Address', 'Distance km', 'Website status',
-    'Website', 'Public phone', 'Operating status', 'Overture release', 'Source'];
+    'Website', 'Public phone', 'Operating status', 'Overture release', 'Source', 'Retrieval UTC'];
   if (shortlist) headers.push('Follow-up stage', 'Website review', 'Notes', 'Reviewed website URL', 'Website findings');
   const rows = records.map(item => {
     const record = shortlist ? item.record : item;
     const row = [
       record.id, record.name, record.category, record.address, record.km.toFixed(2),
       record.website ? 'Listed' : 'Unknown', record.website, record.phone,
-      record.status, record.release, record.source,
+      record.status, record.release, record.source, record.retrieved||'',
     ];
     if (shortlist) row.push(item.stage, item.websiteReview, item.notes, item.reviewedWebsite, item.websiteFindings);
     return row;
