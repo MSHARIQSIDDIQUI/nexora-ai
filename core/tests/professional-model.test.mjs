@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {route,parseJobs,createProject,invalidate,canReview,generate,inspect,reviseJob,repairContext} from "../src/professionalModel.ts";
+import {route,parseJobs,createProject,invalidate,canReview,generate,inspect,reviseJob,repairContext,benchmarkCategories,validateBenchmark} from "../src/professionalModel.ts";
 
 test("inventory capacity and other job limits",()=>{
  assert.equal(route({id:"a",kind:"inventory",parameter:100}).url,"/v1/inventory/template?capacity=100");
@@ -69,4 +69,13 @@ test("targeted correction preserves unrelated files and clears approvals",()=>{
  assert.equal(n.reviewed,false);
  assert.equal(n.requirements[0].status,"Pending");
  assert.equal(canReview(n),false);
+});
+
+test("benchmark categories and listing validation",()=>{
+ assert.equal(new Set(benchmarkCategories).size,16);
+ const b={source:"https://example.invalid/project/fixture",category:"Software development",recorded:"2026-01-01T00:00:00Z"};
+ assert.deepEqual(validateBenchmark(b),b);
+ for(const source of ["javascript:alert(1)","file:///tmp/x","https://user:pass@example.invalid/","not a URL"])assert.throws(()=>validateBenchmark({...b,source}));
+ assert.throws(()=>validateBenchmark({...b,category:"Unknown"}));
+ assert.throws(()=>validateBenchmark({...b,recorded:"invalid"}));
 });
