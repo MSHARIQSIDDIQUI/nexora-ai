@@ -26,11 +26,12 @@ try {
  await check("Overture live business search through browser",async()=>{
   await page.goto(root+"lead-intelligence/custom-search/");
   await page.locator("#businessForm").waitFor();
+  await page.getByText("Enter coordinates instead",{exact:true}).click();
   await page.locator("#lat").fill("51.5074");
   await page.locator("#lon").fill("-0.1278");
   await page.locator("#radius").fill("0.5");
   await page.locator("#category").fill("restaurant");
-  await page.locator("#businessForm button[type=submit], #businessForm button:not([type])").first().click();
+  await page.getByRole("button",{name:"Search businesses",exact:true}).click();
   await page.waitForFunction(()=>!(document.querySelector("#status")?.textContent||"").includes("Reading business records"),null,{timeout:90000});
   const status=await page.locator("#status").innerText();
   assert.match(status,/^Showing [1-9]\d* of \d+ matching businesses · Overture release /,"No verified live results: "+status);
