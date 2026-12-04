@@ -171,7 +171,7 @@ def _inventory_checks(w,names,capacity,check,blocked):
     rows=list(w["Inventory"].iter_rows(min_row=1,max_row=end,max_col=11,values_only=True))
     header=("SKU","Product","Opening","Reorder level","Received","Issued","Stock","Alert","Unit cost","Stock value","Cost check")
     check("Product master and capacity",w["Inventory"].max_row==end and len(rows)==end and rows[0]==header,
-          f"{max(0,len(rows)-1)} requested product rows; worksheet dimensions recalculated from cell data")
+          f"{len(rows)-1} requested product rows; headers inspected")
     tx=w["Transactions"]
     tx_header=tuple(next(tx.iter_rows(min_row=1,max_row=1,max_col=4,values_only=True)))
     check("Purchase and sales transaction fields",tx_header==("Date","SKU","Type","Quantity"),
