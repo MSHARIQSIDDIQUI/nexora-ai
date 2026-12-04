@@ -18,6 +18,7 @@ class ArtifactInspectionTests(unittest.TestCase):
                 self.assertEqual(checks["Product master and capacity"],"Pass")
                 self.assertEqual(checks["Stock, alert and valuation formula contract"],"Pass")
                 self.assertEqual(checks["Dashboard formulas and chart"],"Pass")
+                self.assertEqual(checks["Restricted inventory formula calculation scenarios"],"Pass",result)
                 self.assertEqual(checks["Actual Excel recalculation and interaction"],"Blocked")
                 self.assertNotIn("Fail",checks.values())
 
@@ -29,6 +30,7 @@ class ArtifactInspectionTests(unittest.TestCase):
         w.close()
         checks=inspect_artifact("inventory",100,b64encode(out.getvalue()).decode())["checks"]
         self.assertEqual(next(c["status"] for c in checks if c["requirement"]=="Stock, alert and valuation formula contract"),"Fail")
+        self.assertEqual(next(c["status"] for c in checks if c["requirement"]=="Restricted inventory formula calculation scenarios"),"Fail")
 
     def test_wrong_capacity_rejected(self):
         data=inventory_template(50)

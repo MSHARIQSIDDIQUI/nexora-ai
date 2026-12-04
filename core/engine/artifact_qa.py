@@ -180,7 +180,17 @@ def _inventory_checks(w,names,capacity,check,blocked):
     check("Stock, alert and valuation formula contract",not mismatches,f"{capacity*6} formula cells compared; mismatches: {len(mismatches)}"+("; "+", ".join(mismatches[:8]) if mismatches else ""))
     d=list(w["Dashboard"].iter_rows(min_row=2,max_row=8,max_col=2,values_only=True))
     formulas=[f'=COUNTA(Inventory!A2:A{end})',f'=SUM(Inventory!G2:G{end})',f'=SUM(Inventory!J2:J{end})',f'=COUNTIF(Inventory!H2:H{end},"REORDER")',f'=COUNTIF(Inventory!H2:H{end},"NEGATIVE STOCK")',f'=COUNTIF(Inventory!H2:H{end},"DUPLICATE SKU")',f'=COUNTIF(Inventory!K2:K{end},"MISSING COST")']
-    check("Dashboard formulas and chart",len(d)==7 and [r[1] for r in d]==formulas and any(n.startswith("xl/charts/chart") for n in names),"Seven summary formulas compared; chart part inspected")
+    dashboard_ok=len(d)==7 and [r[1] for r in d]==formulas and any(n.startswith("xl/charts/chart") for n in names)
+    check("Dashboard formulas and chart",dashboard_ok,"Seven summary formulas compared; chart part inspected")
+    if not mismatches and dashboard_ok:
+        from inventory_calculation import inventory_fixture
+        try:
+            observations=inventory_fixture(rows,d,capacity)
+            check("Restricted inventory formula calculation scenarios",all(ok for ok,_ in observations),"; ".join(description for _,description in observations))
+        except (ValueError, TypeError, IndexError, ArithmeticError) as exc:
+            check("Restricted inventory formula calculation scenarios",False,"Restricted evaluator failed: "+type(exc).__name__)
+    else:
+        check("Restricted inventory formula calculation scenarios",False,"Native formula contract must match before restricted calculation; no arbitrary formulas executed.")
     check("User instructions",w["Instructions"].max_row>=6,"Instructions sheet contains usage guidance")
     # Independent arithmetic demonstrates the specification, not execution by Excel.
     cases=[(0,50,20,100,10,30,3000,"OK"),(0,50,45,100,10,5,500,"REORDER"),(0,0,1,100,10,-1,-100,"NEGATIVE STOCK")]
@@ -191,7 +201,7 @@ def _inventory_checks(w,names,capacity,check,blocked):
         actual_alert="NEGATIVE STOCK" if actual_stock<0 else "REORDER" if actual_stock<=reorder else "OK"
         observed.append((actual_stock,actual_value,actual_alert)==(stock,value,alert))
     check("Independent arithmetic scenarios (not Excel)",all(observed),"3 reference calculations: 30 units / 3000; 5 / 500 / REORDER; -1 / -100 / NEGATIVE STOCK.")
-    blocked("Actual Excel recalculation and interaction","Formula inspection and independent arithmetic are not an Excel execution test. Enter transactions in Excel, recalculate and verify results before delivery.")
+    blocked("Actual Excel recalculation and interaction","Restricted calculation is not Excel execution. Open a private test copy in trusted Excel; enter SKU TEST-SKU, opening 0, reorder 10, cost 100, receipt 50 and issue 20. Recalculate: stock 30, value 3000, alert OK; change issue to 45: stock 5, value 500, alert REORDER. Verify dashboard, validation dropdowns, save/reopen and record actual results. Do not overwrite the deliverable.")
 
 
 def _financial_checks(rows,year,check):
