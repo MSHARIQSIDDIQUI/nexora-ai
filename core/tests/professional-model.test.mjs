@@ -202,3 +202,14 @@ test("Navigator request recovery is scoped to project and revision",()=>{
  const restored=importGuideRecord(JSON.stringify(progress),p);assert.equal(restored.index,0);assert.match(troubleContext(p,restored,"Windows","Observed 30 instead of 35"),/Observed 30 instead of 35/);
  assert.throws(()=>importGuideRecord(JSON.stringify(progress),{...p,revision:2}),/another revision/);
 });
+
+import {matches,toolContext} from "../src/externalTools.ts";
+test("external tools match device and include explicit cost and limits",()=>{
+ const win=matches("Spreadsheet calculation","Windows PC"),android=matches("Spreadsheet calculation","Android phone");
+ assert.ok(win.some(t=>t.id==="calc"));assert.ok(!android.some(t=>t.id==="calc"));
+ assert.ok(matches("Data analysis and dashboards","Windows PC").some(t=>t.id==="powerbi"));
+ assert.ok(!matches("Data analysis and dashboards","Mac").some(t=>t.id==="powerbi"));
+ const ctx=JSON.parse(toolContext("Spreadsheet calculation","Windows PC","Calc installed",win.find(t=>t.id==="calc")));
+ assert.equal(ctx.selectedTool.name,"LibreOffice Calc");assert.match(ctx.warning,/not a verified installation/);
+ assert.throws(()=>toolContext("Spreadsheet calculation","Android phone","",win.find(t=>t.id==="calc")),/selected device/);
+});

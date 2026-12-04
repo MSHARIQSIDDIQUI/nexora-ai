@@ -10,6 +10,15 @@ try{
  await page.getByRole("button",{name:"Create project →"}).click();
  await page.getByRole("button",{name:"AI Navigator",exact:true}).click();
  const root=page.getByRole("region",{name:"AI Navigator"});
+ await root.getByText("Find an external tool for my task",{exact:true}).click();
+ await root.getByLabel("Device for external work").selectOption("Android phone");
+ assert.equal(await root.getByLabel("Suggested external tool").locator('option[value="calc"]').count(),0);
+ await root.getByLabel("Device for external work").selectOption("Windows PC");
+ await root.getByLabel("Suggested external tool").selectOption("calc");
+ await root.getByLabel("Software already installed (optional)").fill("Synthetic Windows fixture");
+ assert.equal(await root.getByRole("link",{name:"Open official information ↗"}).getAttribute("href"),"https://www.libreoffice.org/download/download-libreoffice/");
+ await root.getByRole("button",{name:"Use this tool in my AI guide"}).click();
+ assert.match(await root.getByLabel("Review and edit context before sharing").inputValue(),/LibreOffice Calc/);
  await root.getByLabel("Assistance goal").selectOption("Verify my work");
  await root.getByLabel("Guide language").selectOption("Urdu");
  assert.equal(await root.getByRole("button",{name:"Prepare Navigator prompt"}).isEnabled(),false);
