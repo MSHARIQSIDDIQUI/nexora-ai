@@ -39,7 +39,7 @@ def inventory_template(capacity: int = 50) -> bytes:
         ("Reorder alerts",f'=COUNTIF(Inventory!H2:H{end},"REORDER")'),
         ("Negative stock",f'=COUNTIF(Inventory!H2:H{end},"NEGATIVE STOCK")'),
         ("Duplicate SKU rows",f'=COUNTIF(Inventory!H2:H{end},"DUPLICATE SKU")'),
-        ("Missing unit costs",f'=COUNTIFS(Inventory!A2:A{end},"<>",Inventory!I2:I{end},"")')]:
+        ("Missing unit costs",f'=SUMPRODUCT(--(Inventory!A2:A{end}<>""),--(Inventory!I2:I{end}=""))')]:
         dash.append([label,formula])
     dash["B4"].number_format='#,##0.00'
     chart=BarChart(); chart.title="Stock alerts"
