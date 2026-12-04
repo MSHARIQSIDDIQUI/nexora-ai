@@ -107,8 +107,8 @@ def _inventory_checks(w,names,capacity,check,blocked):
         check("Requested capacity",False,"Missing sheets or invalid requested capacity")
         return
     end=capacity+1
-    rows=list(w["Inventory"].iter_rows(min_row=1,max_row=end,max_col=10,values_only=True))
-    check("Product master and capacity",w["Inventory"].max_row==end and rows[0]==("SKU","Product","Opening","Reorder level","Received","Issued","Stock","Alert","Unit cost","Stock value"),f"{len(rows)-1} requested product rows; headers inspected")
+    rows=list(w["Inventory"].iter_rows(min_row=1,max_row=end,max_col=11,values_only=True))
+    check("Product master and capacity",w["Inventory"].max_row==end and rows[0]==("SKU","Product","Opening","Reorder level","Received","Issued","Stock","Alert","Unit cost","Stock value","Cost check"),f"{len(rows)-1} requested product rows; headers inspected")
     tx=w["Transactions"]
     check("Purchase and sales transaction fields",tuple(next(tx.iter_rows(min_row=1,max_row=1,max_col=4,values_only=True)))==("Date","SKU","Type","Quantity"),"Receipt/Issue transaction columns inspected")
     # Match the actual serialized formulas, for every row, to the supported contract.
@@ -119,12 +119,13 @@ def _inventory_checks(w,names,capacity,check,blocked):
             5:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,A{r},Transactions!C$2:C$2001,"Issue"))',
             6:f'=IF(A{r}="","",C{r}+E{r}-F{r})',
             7:f'=IF(A{r}="","",IF(COUNTIF(A$2:A${end},A{r})>1,"DUPLICATE SKU",IF(G{r}<0,"NEGATIVE STOCK",IF(G{r}<=D{r},"REORDER","OK"))))',
-            9:f'=IF(A{r}="","",G{r}*I{r})'}
+            9:f'=IF(A{r}="","",G{r}*I{r})',
+            10:f'=IF(A{r}="","",IF(ISNUMBER(I{r}),"OK","MISSING COST"))'}
         for col,formula in expected.items():
             if row[col]!=formula: mismatches.append(f"row {r}, column {col+1}")
-    check("Stock, alert and valuation formula contract",not mismatches,f"{capacity*5} formula cells compared; mismatches: {len(mismatches)}"+("; "+", ".join(mismatches[:8]) if mismatches else ""))
+    check("Stock, alert and valuation formula contract",not mismatches,f"{capacity*6} formula cells compared; mismatches: {len(mismatches)}"+("; "+", ".join(mismatches[:8]) if mismatches else ""))
     d=list(w["Dashboard"].iter_rows(min_row=2,max_row=8,max_col=2,values_only=True))
-    formulas=[f'=COUNTA(Inventory!A2:A{end})',f'=SUM(Inventory!G2:G{end})',f'=SUM(Inventory!J2:J{end})',f'=COUNTIF(Inventory!H2:H{end},"REORDER")',f'=COUNTIF(Inventory!H2:H{end},"NEGATIVE STOCK")',f'=COUNTIF(Inventory!H2:H{end},"DUPLICATE SKU")',f'=SUMPRODUCT(--(Inventory!A2:A{end}<>""),--(Inventory!I2:I{end}=""))']
+    formulas=[f'=COUNTA(Inventory!A2:A{end})',f'=SUM(Inventory!G2:G{end})',f'=SUM(Inventory!J2:J{end})',f'=COUNTIF(Inventory!H2:H{end},"REORDER")',f'=COUNTIF(Inventory!H2:H{end},"NEGATIVE STOCK")',f'=COUNTIF(Inventory!H2:H{end},"DUPLICATE SKU")',f'=COUNTIF(Inventory!K2:K{end},"MISSING COST")']
     check("Dashboard formulas and chart",len(d)==7 and [r[1] for r in d]==formulas and any(n.startswith("xl/charts/chart") for n in names),"Seven summary formulas compared; chart part inspected")
     check("User instructions",w["Instructions"].max_row>=6,"Instructions sheet contains usage guidance")
     # Independent arithmetic demonstrates the specification, not execution by Excel.
