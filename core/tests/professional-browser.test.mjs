@@ -144,6 +144,42 @@ try{
  assert.equal(await page.getByRole("button",{name:"Record final review"}).isEnabled(),false);
  console.log("Ten native engines: generated and inspected real files through hosted UI; unverified requirements block delivery.");
 
+
+ // Source packaging is inert. Use a benign synthetic source fixture, not client code.
+ await page.getByRole("button",{name:"+ New project",exact:true}).click();
+ await page.getByLabel("Project name").fill("Source package fixture");
+ await page.getByLabel("Client brief").fill("Synthetic fixture: deliver README and a simple text source file.");
+ await page.getByRole("button",{name:"Create project →"}).click();
+ await page.getByLabel("Deliverable type").selectOption("source");
+ await page.getByLabel("Source bundle JSON").fill(JSON.stringify({files:[{path:"README.md",content:"Synthetic fixture; no runtime needed."},{path:"example.txt",content:"Hello fixture"}]}));
+ await page.getByRole("button",{name:"Add to execution plan"}).click();
+ await page.getByRole("button",{name:"Approve plan →"}).click();
+ await page.getByRole("button",{name:"Generate deliverables",exact:true}).click();
+ await page.getByRole("button",{name:"Download draft file"}).waitFor({timeout:30000});
+ await page.getByRole("button",{name:"Proceed to verification →"}).click();
+ await page.getByRole("button",{name:"Run supported checks"}).click();
+ await page.locator(".pro-check").filter({hasText:"Custom application execution and security"}).waitFor({timeout:30000});
+ assert.equal(await page.locator(".pro-fail").count(),0);
+ await page.getByLabel("External test evidence").fill("Synthetic test fixture consists only of text; no executable code. Manual evidence workflow test, not client certification.");
+ await page.getByRole("button",{name:"Save external evidence"}).click();
+ await page.getByLabel("Requirement",{exact:true}).fill("Package synthetic README and text source");
+ await page.getByRole("button",{name:"Add requirement"}).click();
+ await page.getByLabel("Observed evidence").fill("Synthetic fixture test; source archive contains two expected text files.");
+ await page.getByLabel("Requirement result").selectOption("Pass");
+ await page.getByRole("button",{name:"Save evidence"}).click();
+ await page.getByRole("button",{name:"Review delivery →"}).click();
+ assert.equal(await page.getByRole("button",{name:"Download complete delivery ZIP"}).isEnabled(),false);
+ await page.getByRole("button",{name:"Record final review"}).click();
+ const [delivery]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Download complete delivery ZIP"}).click()]);
+ assert.equal(delivery.suggestedFilename(),"nexora-client-delivery.zip");
+ const {readFile}=await import("node:fs/promises");
+ const bytes=await readFile(await delivery.path());
+ assert.equal(bytes.readUInt32LE(0),0x04034b50);
+ assert.equal(bytes.readUInt32LE(bytes.length-22),0x06054b50);
+ assert.equal(bytes.readUInt16LE(bytes.length-12),2);
+ assert.ok(bytes.includes(Buffer.from("delivery-manifest.json")));
+ console.log("Source archive and gated delivery ZIP tested with synthetic fixture.");
+
  assert.deepEqual(errors,[]);
  console.log("Browser integration: create, generate, inspect, block premature approval, reload stored file and evidence, mobile and desktop layout passed.");
  await context.close();
