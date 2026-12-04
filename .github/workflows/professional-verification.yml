@@ -46,3 +46,4 @@ jobs:
           node tests/professional-security.test.mjs
           node tests/professional-browser.test.mjs
           node tests/website-functional.test.mjs
+          node tests/navigator-browser.test.mjs
