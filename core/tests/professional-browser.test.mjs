@@ -80,6 +80,27 @@ try{
  assert.equal(await page.getByRole("button",{name:"Record final review"}).isEnabled(),false);
  console.log("Backup recovery preserves file bytes, creates separate project and clears approvals and inspection claims.");
 
+
+ // Correct a single job and verify the prior generated file remains in history.
+ await page.getByRole("button",{name:"4. Verify"}).click();
+ await page.getByLabel("Corrected capacity").fill("120");
+ await page.getByRole("button",{name:"Save targeted correction"}).click();
+ await page.getByText("Targeted revision saved. Previous revision archived; approve the corrected plan before generating.",{exact:true}).waitFor();
+ await page.getByText("Parameter: 120",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"4. Verify"}).click();
+ await page.getByRole("button",{name:"Download prior Inventory workbook",exact:true}).waitFor();
+ const [archivedFile]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Download prior Inventory workbook",exact:true}).click()]);
+ assert.ok(archivedFile.suggestedFilename().endsWith("nexora-inventory.xlsx"));
+ await page.getByRole("button",{name:"2. Plan"}).click();
+ await page.getByRole("button",{name:"Approve plan →"}).click();
+ await page.getByRole("button",{name:"Generate deliverables",exact:true}).click();
+ await page.getByRole("button",{name:"Download draft file"}).waitFor({timeout:30000});
+ await page.getByRole("button",{name:"Proceed to verification →"}).click();
+ await page.getByRole("button",{name:"Run supported checks"}).click();
+ await page.getByText("120 requested product rows; headers inspected",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await page.locator(".pro-fail").count(),0);
+ console.log("Targeted correction: archived original, reapproved, generated and inspected 120-product revision.");
+
  // Exercise the actual document forms, as well as the schema-based import path.
  await page.getByRole("button",{name:"+ New project",exact:true}).click();
  await page.getByLabel("Project name").fill("Document form QA fixture");
