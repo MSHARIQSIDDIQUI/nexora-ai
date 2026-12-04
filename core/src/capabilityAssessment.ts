@@ -1,3 +1,4 @@
+import {parseImportedJson} from "./jsonImport";
 
 export type AssessmentContext = {
   brief: string;
@@ -79,12 +80,7 @@ export function parseAssessment(
   tools: readonly string[],
 ) {
   if (raw.length > 120000) invalid("Assessment JSON exceeds 120,000 characters.");
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    invalid("Assessment response must be valid JSON.");
-  }
+  const value: unknown = parseImportedJson(raw, 120000);
   const response = record(value, ["requestId", "requirements"]);
   if (response.requestId !== requestId) invalid("Response belongs to a different assessment request.");
   const requirements = list(response.requirements, 1, 50, item => {

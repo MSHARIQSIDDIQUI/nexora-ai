@@ -1,3 +1,4 @@
+import {parseImportedJson} from "./jsonImport";
 /**
  * Professional project workflow. Files, evidence and job definitions are scoped
  * to one project and one revision. No model is called, no arbitrary code is run.
@@ -66,8 +67,7 @@ export function route(spec:Spec):{url:string;init?:RequestInit}{
  return {url:base,init:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(spec.payload)}};
 }
 export function parseJobs(raw:string):Spec[]{
- const cleaned=raw.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,"").replace(/\s*\x60\x60\x60$/,"");
- const x=JSON.parse(cleaned);
+ const x=parseImportedJson(raw);
  if(!Array.isArray(x)||x.length>10)throw Error("Expected an array of at most ten execution jobs");
  const seen=new Set<string>();
  return x.map(j=>{

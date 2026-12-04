@@ -1,4 +1,5 @@
 import {useEffect, useState} from "react";
+import {repairJson} from "./jsonImport";
 import {UseSharedBrief} from "./SharedBrief";
 import {assessmentPrompt, parseAssessment, type Assessment, type AssessmentContext} from "./capabilityAssessment";
 
@@ -111,7 +112,9 @@ function ExecutionContext({project}: {project: string}) {
     setApproved(false);
     try {
       requireActiveProject();
-      setAssessment(parseAssessment(raw, requestId, inputs, toolNames));
+      const cleaned = repairJson(raw, 120000);
+      setAssessment(parseAssessment(cleaned, requestId, inputs, toolNames));
+      setRaw(cleaned);
       setStatus("Assessment validated. Review the mapping, gaps and quoted evidence before approval.");
     } catch (error) {
       setStatus(String(error));
@@ -165,12 +168,13 @@ function ExecutionContext({project}: {project: string}) {
       <button onClick={() => {setRequestId(""); resetReview(); setStatus("Using keyword fallback.");}}>Use keyword fallback</button>
       <label>Capability assessment prompt<textarea aria-label="Capability assessment prompt" readOnly value={analysis}/></label>
       <button onClick={() => void copy(analysis)}>Copy capability assessment prompt</button>
-      <label>Capability assessment response (JSON)<textarea aria-label="Capability assessment response (JSON)" maxLength={120000} value={raw} onChange={e => {
+      <label>Capability assessment response (JSON)<textarea aria-label="Capability assessment response (JSON)" value={raw} onChange={e => {
         setRaw(e.target.value);
         setAssessment(null);
         setApproved(false);
-        setStatus("");
+        try { if(e.target.value.trim()) { repairJson(e.target.value,120000); setStatus("JSON syntax readable. Validate capability assessment to check requirements and request ID."); } else setStatus(""); } catch(error) { setStatus(String(error)); }
       }}/></label>
+      <button disabled={!raw.trim()} onClick={()=>{setAssessment(null);setApproved(false);try{const clean=repairJson(raw,120000);setRaw(clean);setStatus("JSON formatting checked. Validate the assessment to review its schema and evidence.");}catch(error){setStatus(String(error));}}}>Repair JSON</button>
       <button disabled={!raw.trim()} onClick={importAssessment}>Validate capability assessment</button>
     </>}
     {assessment && <>

@@ -1,3 +1,4 @@
+import {parseImportedJson} from "./jsonImport";
 import {useState,useEffect,useRef,type ReactNode} from "react";
 import {catalog,createProject,listProjects,saveProject,parseJobs,route,invalidate,generate,inspect,download,report,canReview,type Project,type Kind,type Spec,type Requirement} from "./professionalModel";
 import "./professional.css";
@@ -48,7 +49,7 @@ export default function Professional(){
   else if(kind==="docx"||kind==="pdf")spec.payload={kind:"Report",title:docTitle.trim(),sections:[{heading:"Report",body:body.trim()}]};
   else if(kind==="clean")spec.payload={csv:body,trim:true,deduplicate:true};
   else if(kind==="seo")spec.payload={html:body};
-  else if(kind==="source"){const bundle=JSON.parse(body);if(!bundle||!Array.isArray(bundle.files)||!bundle.files.length||bundle.files.length>100)throw Error("Supply a source bundle containing 1–100 text files");spec.payload={files:bundle.files};}
+  else if(kind==="source"){const bundle=parseImportedJson(body);if(!bundle||!Array.isArray(bundle.files)||!bundle.files.length||bundle.files.length>100)throw Error("Supply a source bundle containing 1–100 text files");spec.payload={files:bundle.files};}
   else throw Error("Use the manual bridge for structured website or SQL inputs.");
   if((kind==="docx"||kind==="pdf")&&(!docTitle.trim()||!body.trim()))throw Error("Enter the title and supplied report content.");
   if((kind==="clean"||kind==="seo")&&!body.trim())throw Error("Supply source content first.");
