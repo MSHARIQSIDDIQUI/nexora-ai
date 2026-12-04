@@ -117,3 +117,13 @@ test("native file repair converts to imported artifact and resets all evidence",
  const comparison=compareInspection(inspection,{...inspection,sha256:"b".repeat(64),checks:[{requirement:"Formula check",status:"Pass",actual:"fixture"},{requirement:"New check",status:"Blocked",actual:"manual"}]});
  assert.deepEqual(comparison.rows,[{requirement:"Formula check",before:"Fail",after:"Pass"},{requirement:"New check",before:"Not checked",after:"Blocked"}]);
 });
+
+import {makeHandoff,readHandoff} from "../src/professionalHandoff.ts";
+test("assessed project handoff keeps constraints and gaps, never transfers approval",()=>{
+ const id="b5661115-27f7-4148-9219-c9b8cb63a996";
+ const inputs={brief:"Build inventory",criteria:"100 products",constraints:"No paid services",context:"Synthetic data",kind:"Develop"};
+ const rows=[{requirement:"Capacity",disposition:"partial",capabilities:["Spreadsheet tools"],gap:"Confirm 100 rows",limitation:"Test first",evidence:[{source:"criteria",quote:"100 products"}]},{requirement:"Paid services",disposition:"excluded",capabilities:[],gap:"",limitation:"Prohibited",evidence:[{source:"constraints",quote:"No paid services"}]}];
+ const raw=JSON.stringify(makeHandoff(id,inputs,rows));
+ const p=readHandoff(raw);assert.equal(p.id,id);assert.equal(p.approved,false);assert.equal(p.reviewed,false);assert.equal(p.jobs.length,0);assert.equal(p.requirements.length,1);assert.equal(p.requirements[0].status,"Pending");assert.match(p.brief,/Confirm 100 rows/);assert.match(p.brief,/No paid services/);assert.match(p.brief,/EXCLUDED/);
+ assert.throws(()=>readHandoff(JSON.stringify(makeHandoff(id,inputs,[{...rows[0],evidence:[{source:"criteria",quote:"fabricated"}]}]))),/Evidence quote/);
+});

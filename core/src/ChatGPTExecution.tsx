@@ -3,21 +3,8 @@ import {repairJson} from "./jsonImport";
 import {UseSharedBrief} from "./SharedBrief";
 import {assessmentPrompt, parseAssessment, type Assessment, type AssessmentContext} from "./capabilityAssessment";
 
-const capabilities = [
-  ["Website Studio","Static responsive HTML/CSS, multi-page export; no backend","website,landing page,portfolio,html,css"],
-  ["Custom Project","Reviewed source bundle and static preview; no arbitrary runtime","application,software,react,api,database"],
-  ["SEO Studio","Single-page HTML audit and manual AI design review","seo,audit,website,lead"],
-  ["Spreadsheet tools","Inventory XLSX: 1–500 product master rows, 2,000 SKU-linked receipt/issue rows (purchases/sales as stock movements), SUMIFS stock balance, duplicate/negative/reorder alerts, current-unit-cost stock valuation (not FIFO/weighted average), dashboard with chart and instructions. No separate purchase/sales registers, supplier/customer invoice fields or live Excel recalculation. Finance, invoice and sales consolidation templates.","excel,spreadsheet,inventory,invoice,financial"],
-  ["Data cleaning","CSV cleaning and descriptive statistics","csv,data,cleaning,analytics"],
-  ["CRM Studio","Local demo customer and opportunity management","crm,customer,pipeline"],
-  ["Commerce Studio","Simulated checkout and pricing; no live payments","ecommerce,e-commerce,checkout,cart"],
-  ["Document tools","Generic Word and PDF generation","report,proposal,document,pdf,word"],
-  ["SQL Studio","Validated SQLite schema generation","sql,database,schema"],
-  ["Acceptance Tests","Exact generated artifact inspection for supported engines, including inventory sheet structure, formula contract, dashboard and independent arithmetic; actual Excel recalculation, client-specific acceptance and final delivery remain manual evidence review.","test,verify,quality"],
-  ["Custom research","Manual ChatGPT research; verify sources and permissions","research,market,leads"],
-];
-const catalogue = capabilities.map(([tool, scope]) => ({tool, scope}));
-const toolNames = catalogue.map(({tool}) => tool);
+import {capabilities,catalogue,toolNames} from "./executionCatalogue";
+import {HANDOFF_KEY,makeHandoff} from "./professionalHandoff";
 const stages = ["Assess feasibility", "Develop", "Test", "Repair", "Prepare delivery", "Research missing capability"];
 const fields = ["brief", "criteria", "constraints", "context"] as const;
 const emptyContext: AssessmentContext = {brief: "", criteria: "", constraints: "", context: "", kind: "Develop"};
@@ -144,6 +131,18 @@ function ExecutionContext({project}: {project: string}) {
     } catch (error) { setStatus(String(error)); }
   }
 
+  function handoffProfessional(){
+    try{
+      requireActiveProject();
+      if(!approved||!assessment||!requestId)throw Error("Approve the current assessment first");
+      if(!confirm("Prepare a private professional project draft with the complete brief and all assessed requirements? Nothing will execute or be marked passed."))return;
+      if(localStorage.getItem(HANDOFF_KEY)&&!confirm("Replace the previous unimported handoff? Existing saved projects are unaffected."))return;
+      const draft=makeHandoff(requestId,inputs,assessment);
+      localStorage.setItem(HANDOFF_KEY,JSON.stringify(draft));
+      location.hash="professional";
+    }catch(error){setStatus(String(error))}
+  }
+
   const normalizedBrief = normalize(inputs.brief);
   const matches = capabilities.filter(([, , words]) =>
     words.split(",").some(word => normalizedBrief.includes(normalize(word))),
@@ -213,7 +212,7 @@ function ExecutionContext({project}: {project: string}) {
         if (activeProject() === project) setApproved(e.target.checked);
       }}/> I reviewed the evidence and approve this assessment for the execution task</label>
     </>}
-    {approved && assessment && <section aria-label="Gap resolution and execution"><h3>Resolve and execute</h3><p>Approval authorizes preparing a handoff, not automatic execution or delivery. Use the existing coordinator for native files and ChatGPT for custom work. Verify every actual artifact separately.</p><div><button onClick={handoffNative}>Send brief to native execution coordinator</button>{" · "}<a href="#custom-project">Open Custom Project</a>{" · "}<a href="#acceptance-tests">Open Test and repair</a></div>{clarification && <><button onClick={() => void copy(clarification)}>Copy clarification questions task</button><p>{questions.length} unclear requirements remain blocked until answered. Update the inputs and reassess before implementing those requirements.</p></>}{gaps.some(row=>row.disposition!=="unclear") && <button onClick={() => void copy(execution)}>Copy gap resolution and implementation task</button>}</section>}
+    {approved && assessment && <section aria-label="Gap resolution and execution"><h3>Resolve and execute</h3><p>Approval authorizes preparing a handoff, not automatic execution or delivery. Use the professional workspace for persistent projects, native files, imported deliverables and verification. The legacy coordinator remains available. Verify every actual artifact separately.</p><div><button onClick={handoffProfessional}>Send to professional project workspace</button>{" · "}<button onClick={handoffNative}>Send brief to native execution coordinator</button>{" · "}<a href="#custom-project">Open Custom Project</a>{" · "}<a href="#acceptance-tests">Open Test and repair</a></div>{clarification && <><button onClick={() => void copy(clarification)}>Copy clarification questions task</button><p>{questions.length} unclear requirements remain blocked until answered. Update the inputs and reassess before implementing those requirements.</p></>}{gaps.some(row=>row.disposition!=="unclear") && <button onClick={() => void copy(execution)}>Copy gap resolution and implementation task</button>}</section>}
     <details>
       <summary>How to work with ChatGPT</summary>
       <p>Open ChatGPT, paste the task and attach only authorized files. Review the returned deliverables. For XLSX, DOCX, PDF, ZIP, CSV, JSON and PPTX files, open the Professional workspace, create or select the project, then choose Plan → Import external deliverables. Review actual files before final delivery. For legacy source bundles use Custom Project.</p>

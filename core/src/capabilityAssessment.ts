@@ -1,4 +1,4 @@
-import {parseImportedJson} from "./jsonImport";
+import {parseImportedJson} from "./jsonImport.ts";
 
 export type AssessmentContext = {
   brief: string;
