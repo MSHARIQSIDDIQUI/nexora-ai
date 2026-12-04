@@ -61,6 +61,13 @@ try{
  await page.getByRole("button",{name:"Attach 1 selected records"}).click();
  await page.getByText("Audience reports · 1 records",{exact:true}).waitFor();
 
+ // Project client metadata is local and included in the private backup.
+ await page.getByLabel("Client organization").fill("Synthetic client fixture");
+ await page.getByLabel("Opportunity stage").selectOption("Proposal");
+ await page.getByLabel("Estimated project value").fill("250.50");
+ await page.getByRole("button",{name:"Save client record"}).click();
+ await page.getByText("Saved stage: Proposal · Estimated USD 250.50 · Follow-up not scheduled",{exact:true}).waitFor();
+
  // Export a real project backup and restore the file without trusting old approvals.
  await page.getByText("Backup and recovery",{exact:true}).click();
  const [backup]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Download project backup"}).click()]);
@@ -69,6 +76,7 @@ try{
  await page.getByLabel("Restore project backup").setInputFiles(backupPath);
  await page.getByText("Restored as a new project. Review the plan and rerun tests before delivery.",{exact:true}).waitFor({timeout:30000});
  assert.equal(await page.getByRole("button",{name:/Inventory QA fixture/}).count(),2);
+ await page.getByText("Saved stage: Proposal · Estimated USD 250.50 · Follow-up not scheduled",{exact:true}).waitFor();
  await page.getByText("Business leads · 1 records",{exact:true}).waitFor();
  await page.getByText("Audience reports · 1 records",{exact:true}).waitFor();
  await page.getByRole("button",{name:"3. Build"}).click();

@@ -35,7 +35,19 @@ export function validateBenchmark(value:unknown):BenchmarkSource{
  return {source:u.href,category:b.category,recorded:b.recorded};
 }
 
-export type Project={id:string;title:string;brief:string;revision:number;version:number;updated:string;approved:boolean;jobs:Job[];requirements:Requirement[];reviewed:boolean;research?:ResearchSnapshot[];benchmark?:BenchmarkSource};
+export const clientStages=["Prospect","Qualified","Proposal","Funded","In progress","Delivered","Closed","Lost"] as const;
+export const clientCurrencies=["USD","GBP","EUR","PKR","AED","CAD","AUD","SAR"] as const;
+export type ClientRecord={organization:string;contact:string;stage:typeof clientStages[number];currency:typeof clientCurrencies[number];estimate:string;followUp:string;notes:string};
+export function validateClient(value:unknown):ClientRecord{
+ if(!value||typeof value!=="object")throw Error("Invalid client record");
+ const c=value as ClientRecord;
+ if(typeof c.organization!=="string"||!c.organization.trim()||c.organization.length>200||typeof c.contact!=="string"||c.contact.length>200||typeof c.notes!=="string"||c.notes.length>3000)throw Error("Check client name, contact and notes");
+ if(!clientStages.includes(c.stage)||!clientCurrencies.includes(c.currency)||typeof c.estimate!=="string"||!/^\d{1,9}(\.\d{1,2})?$/.test(c.estimate))throw Error("Check opportunity stage, currency and amount");
+ if(typeof c.followUp!=="string"||(c.followUp!==""&&(!/^\d{4}-\d{2}-\d{2}$/.test(c.followUp)||!Number.isFinite(Date.parse(c.followUp))||new Date(c.followUp).toISOString().slice(0,10)!==c.followUp)))throw Error("Invalid follow-up date");
+ return {organization:c.organization.trim(),contact:c.contact.trim(),stage:c.stage,currency:c.currency,estimate:c.estimate,followUp:c.followUp,notes:c.notes};
+}
+
+export type Project={id:string;title:string;brief:string;revision:number;version:number;updated:string;approved:boolean;jobs:Job[];requirements:Requirement[];reviewed:boolean;research?:ResearchSnapshot[];benchmark?:BenchmarkSource;client?:ClientRecord};
 export function createProject(title:string,brief:string):Project{
  if(!title.trim()||title.length>200||!brief.trim()||brief.length>30000)throw Error("Enter a project title and brief (maximum 30,000 characters).");
  return {id:crypto.randomUUID(),title:title.trim(),brief:brief.trim(),revision:1,version:0,updated:new Date().toISOString(),approved:false,jobs:[],requirements:[],reviewed:false};

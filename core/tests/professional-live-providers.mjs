@@ -11,6 +11,7 @@ try {
  const root="http://127.0.0.1:8765/";
  await check("FSA Westminster live restaurant data through browser",async()=>{
   await page.goto(root+"lead-intelligence/");
+  await page.getByText("Update FSA records",{exact:true}).click();
   await page.locator("#liveSearch").waitFor();
   await page.locator("#discoveryArea").selectOption("533");
   await page.locator("#liveSearch").click({timeout:30000});
