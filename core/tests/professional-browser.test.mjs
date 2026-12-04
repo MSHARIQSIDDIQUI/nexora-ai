@@ -24,7 +24,7 @@ try{
  assert.equal(file.suggestedFilename(),"nexora-inventory.xlsx");
  await page.getByRole("button",{name:"Proceed to verification →"}).click();
  await page.getByRole("button",{name:"Run supported checks"}).click();
- await page.getByText("Actual Excel recalculation and interaction",{exact:false}).waitFor({timeout:30000});
+ await page.locator(".pro-check").filter({hasText:"Actual Excel recalculation and interaction"}).waitFor({timeout:30000});
  assert.equal(await page.locator(".pro-fail").count(),0);
  assert.ok(await page.locator(".pro-blocked").count()>0);
  await page.getByLabel("Requirement",{exact:true}).fill("Capacity is 100 products");
@@ -37,7 +37,7 @@ try{
  await page.getByRole("button",{name:"3. Build"}).click();
  await page.getByRole("button",{name:"Download draft file"}).waitFor();
  await page.getByRole("button",{name:"4. Verify"}).click();
- await page.getByText("Actual Excel recalculation and interaction",{exact:false}).waitFor();
+ await page.locator(".pro-check").filter({hasText:"Actual Excel recalculation and interaction"}).waitFor();
  assert.equal(await page.locator(".pro-fail").count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Mobile layout overflows");
  await page.setViewportSize({width:1440,height:900});
@@ -119,7 +119,7 @@ try{
  await page.waitForFunction(()=>Array.from(document.querySelectorAll("button")).filter(b=>b.textContent==="Download draft file").length===2,{},{timeout:45000});
  await page.getByRole("button",{name:"Proceed to verification →"}).click();
  await page.getByRole("button",{name:"Run supported checks"}).click();
- await page.getByText("PDF rendering and content",{exact:false}).waitFor({timeout:45000});
+ await page.locator(".pro-check").filter({hasText:"PDF rendering and content"}).waitFor({timeout:45000});
  assert.equal(await page.locator(".pro-fail").count(),0);
  // All ten supported native job types through the unified workspace.
  await page.getByRole("button",{name:"+ New project",exact:true}).click();
@@ -137,7 +137,7 @@ try{
  await page.waitForFunction(()=>Array.from(document.querySelectorAll("button")).filter(b=>b.textContent==="Download draft file").length===10,{},{timeout:90000});
  await page.getByRole("button",{name:"Proceed to verification →"}).click();
  await page.getByRole("button",{name:"Run supported checks"}).click();
- await page.getByText("SEO findings and scope",{exact:false}).waitFor({timeout:90000});
+ await page.locator(".pro-check").filter({hasText:"SEO findings and scope"}).waitFor({timeout:90000});
  assert.equal(await page.locator(".pro-fail").count(),0);
  assert.equal(await page.getByRole("button",{name:"Review delivery →"}).isEnabled(),true);
  await page.getByRole("button",{name:"Review delivery →"}).click();
