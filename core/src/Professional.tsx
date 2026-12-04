@@ -39,7 +39,7 @@ export default function Professional(){
   const spec:Spec={id:crypto.randomUUID(),kind};
   if(kind==="inventory"||kind==="financial")spec.parameter=Number(param);
   else if(kind==="invoice")spec.parameter=param.trim().toUpperCase();
-  else if(kind==="docx"||kind==="pdf")spec.payload={kind:"report",title:docTitle.trim(),sections:[{heading:"Report",body:body.trim()}]};
+  else if(kind==="docx"||kind==="pdf")spec.payload={kind:"Report",title:docTitle.trim(),sections:[{heading:"Report",body:body.trim()}]};
   else if(kind==="clean")spec.payload={csv:body,trim:true,deduplicate:true};
   else if(kind==="seo")spec.payload={html:body};
   else throw Error("Use the manual bridge for structured website or SQL inputs.");
