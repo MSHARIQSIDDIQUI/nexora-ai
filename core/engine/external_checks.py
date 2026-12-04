@@ -7,6 +7,10 @@ import zipfile
 from xml.etree import ElementTree as ET
 
 NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+
+def _chart_part_count(names):
+    return sum(1 for name in names if name.endswith(".xml") and
+               (name.startswith("xl/charts/chart") or name.startswith("xl/drawings/charts/chart")))
 def workbook_checks(data, names, check, blocked):
     cells = formulas = errors = bad_refs = cached = validations = 0
     samples = []
@@ -45,7 +49,7 @@ def workbook_checks(data, names, check, blocked):
     check("Formula reference and stored-error scan",errors==0 and bad_refs==0,
           f"{cells} serialized cells; {formulas} formulas; {bad_refs} explicit broken references; {errors} stored error cells."
           + (" Locations: "+", ".join(samples) if samples else ""))
-    check("Workbook structure inventory",True,f"{cached}/{formulas} formula cells have stored results; {validations} validation rules; {sum(n.startswith('xl/charts/chart') and n.endswith('.xml') for n in names)} chart parts. Presence is not functional proof.")
+    check("Workbook structure inventory",True,f"{cached}/{formulas} formula cells have stored results; {validations} validation rules; {_chart_part_count(names)} chart parts. Presence is not functional proof.")
     if any(n.startswith("xl/externalLinks/") or n=="xl/connections.xml" for n in names):
         blocked("External workbook dependencies","External link or connection parts detected. Review authorized dependencies before opening; no connection was made.")
 
