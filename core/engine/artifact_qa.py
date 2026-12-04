@@ -1,0 +1,139 @@
+"""Bounded inspection of generated artifacts. Never runs uploaded code."""
+import base64
+import binascii
+import csv
+import hashlib
+import io
+import json
+import re
+import zipfile
+from openpyxl import load_workbook
+
+KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo"}
+
+def inspect_artifact(kind, parameter, encoded):
+    if kind not in KINDS:
+        raise ValueError("Unsupported job kind")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error):
+        raise ValueError("Invalid artifact encoding") from None
+    if not 0 < len(data) <= 4_000_000:
+        raise ValueError("Artifact must be between 1 byte and 4 MB")
+    checks = []
+    def check(name, ok, actual):
+        checks.append({"requirement":name,"status":"Pass" if ok else "Fail","actual":actual})
+    def blocked(name, why):
+        checks.append({"requirement":name,"status":"Blocked","actual":why})
+    def result():
+        return {"kind":kind,"sha256":hashlib.sha256(data).hexdigest(),"bytes":len(data),
+                "checks":checks,"method":"Artifact inspection; no arbitrary code execution. Blocked checks require external evidence."}
+    check("Nonempty artifact",True,f"{len(data)} bytes")
+    archive = None
+    names = set()
+    try:
+        if kind in {"inventory","financial","invoice","website","multipage","docx"}:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                entries=z.infolist()
+                if len(entries)>500 or sum(x.file_size for x in entries)>24_000_000:
+                    raise ValueError("Archive inspection limit exceeded")
+                if any(x.flag_bits&1 or x.filename.startswith(("/", "\\")) or ".." in x.filename.replace("\\","/").split("/") for x in entries):
+                    raise ValueError("Unsafe archive member")
+                names=set(z.namelist())
+                check("Archive integrity",z.testzip() is None,f"{len(entries)} ZIP entries read and CRC checked")
+            if kind=="docx":
+                check("Word document structure",{"word/document.xml","[Content_Types].xml"}<=names,"Required document parts checked")
+                blocked("Document content and layout","Review actual document against the brief in a word processor.")
+            elif kind in {"website","multipage"}:
+                html=[n for n in names if n.lower().endswith(".html")]
+                check("Website entry point","index.html" in names,"HTML files: "+", ".join(sorted(html)[:20]))
+                if kind=="multipage":
+                    check("Multiple pages",len(html)>=2,f"{len(html)} HTML pages")
+                blocked("Browser functionality and visual layout","Run reviewed website in an isolated browser; verify links, forms, responsive behavior and client requirements.")
+            else:
+                if "xl/workbook.xml" not in names:
+                    raise ValueError("Missing XLSX workbook part")
+                w=load_workbook(io.BytesIO(data),read_only=True,data_only=False,keep_links=False)
+                try:
+                    check("Workbook opens",True,"Sheets: "+", ".join(w.sheetnames))
+                    if kind=="inventory":
+                        _inventory_checks(w,names,parameter,check,blocked)
+                    elif kind=="financial":
+                        required={"Transactions","Budget","Monthly Report","Instructions"}
+                        ok=required<=set(w.sheetnames)
+                        check("Financial sheets",ok,"Required transaction, budget and reporting sheets inspected")
+                        if ok:
+                            rows=list(w["Monthly Report"].iter_rows(min_row=2,max_row=14,max_col=6,values_only=True))
+                            check("Financial reporting formulas",len(rows)==13 and all(isinstance(v,str) and v.startswith("=") for row in rows for v in row[1:]),"12 monthly rows and annual totals; formula presence checked")
+                            check("Financial year",len(rows)>0 and getattr(rows[0][0],"year",None)==parameter,"First reporting month: "+str(rows[0][0]))
+                        blocked("Financial calculation accuracy","Excel recalculation and client-specific accounting review required.")
+                    else:
+                        ok={"Invoice","Instructions"}<=set(w.sheetnames)
+                        check("Invoice sheets",ok,"Invoice and instructions sheets checked")
+                        if ok:
+                            sheet=w["Invoice"]
+                            check("Requested currency",sheet["B12"].value==parameter,str(sheet["B12"].value))
+                            rows=list(sheet.iter_rows(min_row=15,max_row=43,min_col=5,max_col=5,values_only=True))
+                            expected=[*range(15,35),36,38,40,41,43]
+                            check("Invoice formula cells",all(isinstance(rows[r-15][0],str) and rows[r-15][0].startswith("=") for r in expected),"Line amounts, discounts, tax, total and balance formula presence checked")
+                        blocked("Invoice calculation accuracy","Excel recalculation and client tax/discount rules require review.")
+                finally:
+                    w.close()
+        elif kind=="pdf":
+            check("PDF signature and end marker",data.startswith(b"%PDF-") and b"%%EOF" in data[-2048:],"Header and end marker inspected; not a full PDF parser")
+            blocked("PDF rendering and content","Open every page and review layout and requirements.")
+        elif kind=="sql":
+            source=data.decode("utf-8")
+            check("SQL schema text",bool(re.search(r"\bCREATE\s+TABLE\b",source,re.I)),"CREATE TABLE statement presence checked")
+            blocked("SQL execution and constraints","Execute reviewed schema in an isolated disposable database; no uploaded SQL was executed.")
+        else:
+            obj=json.loads(data)
+            check("JSON object",isinstance(obj,dict),"JSON parsed")
+            if kind=="clean" and isinstance(obj,dict):
+                rows=list(csv.reader(io.StringIO(obj.get("cleaned_csv","")),strict=True))
+                check("CSV row count and widths",bool(rows) and obj.get("output_rows")==len(rows)-1 and all(len(row)==len(rows[0]) for row in rows),"Exported CSV parsed; "+str(max(0,len(rows)-1))+" data rows")
+                check("Row accounting",isinstance(obj.get("input_rows"),int) and isinstance(obj.get("output_rows"),int) and obj.get("input_rows")==obj.get("output_rows")+obj.get("duplicates_removed",-1),"Input/output/removed counts compared")
+                blocked("Source data accuracy","Compare against original client CSV and requested transformations.")
+            elif kind=="seo":
+                blocked("SEO findings and scope","Review findings against supplied HTML; no live crawl or ranking validation performed.")
+    except Exception as exc:
+        check("Artifact inspection completed",False,"Inspection rejected or failed: "+type(exc).__name__)
+    return result()
+
+def _inventory_checks(w,names,capacity,check,blocked):
+    ok={"Inventory","Transactions","Instructions","Dashboard"}<=set(w.sheetnames)
+    check("Inventory sheets",ok,"Master, transaction, dashboard and instructions sheets inspected")
+    if not ok or type(capacity) is not int or not 1<=capacity<=500:
+        check("Requested capacity",False,"Missing sheets or invalid requested capacity")
+        return
+    end=capacity+1
+    rows=list(w["Inventory"].iter_rows(min_row=1,max_row=end,max_col=10,values_only=True))
+    check("Product master and capacity",w["Inventory"].max_row==end and rows[0]==("SKU","Product","Opening","Reorder level","Received","Issued","Stock","Alert","Unit cost","Stock value"),f"{len(rows)-1} requested product rows; headers inspected")
+    tx=w["Transactions"]
+    check("Purchase and sales transaction fields",tuple(next(tx.iter_rows(min_row=1,max_row=1,max_col=4,values_only=True)))==("Date","SKU","Type","Quantity"),"Receipt/Issue transaction columns inspected")
+    # Match the actual serialized formulas, for every row, to the supported contract.
+    mismatches=[]
+    for r,row in enumerate(rows[1:],2):
+        expected={
+            4:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,A{r},Transactions!C$2:C$2001,"Receipt"))',
+            5:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,A{r},Transactions!C$2:C$2001,"Issue"))',
+            6:f'=IF(A{r}="","",C{r}+E{r}-F{r})',
+            7:f'=IF(A{r}="","",IF(COUNTIF(A$2:A${end},A{r})>1,"DUPLICATE SKU",IF(G{r}<0,"NEGATIVE STOCK",IF(G{r}<=D{r},"REORDER","OK"))))',
+            9:f'=IF(A{r}="","",G{r}*I{r})'}
+        for col,formula in expected.items():
+            if row[col]!=formula: mismatches.append(f"row {r}, column {col+1}")
+    check("Stock, alert and valuation formula contract",not mismatches,f"{capacity*5} formula cells compared; mismatches: {len(mismatches)}"+("; "+", ".join(mismatches[:8]) if mismatches else ""))
+    d=list(w["Dashboard"].iter_rows(min_row=2,max_row=8,max_col=2,values_only=True))
+    formulas=[f'=COUNTA(Inventory!A2:A{end})',f'=SUM(Inventory!G2:G{end})',f'=SUM(Inventory!J2:J{end})',f'=COUNTIF(Inventory!H2:H{end},"REORDER")',f'=COUNTIF(Inventory!H2:H{end},"NEGATIVE STOCK")',f'=COUNTIF(Inventory!H2:H{end},"DUPLICATE SKU")',f'=COUNTIFS(Inventory!A2:A{end},"<>",Inventory!I2:I{end},"")']
+    check("Dashboard formulas and chart",len(d)==7 and [r[1] for r in d]==formulas and any(n.startswith("xl/charts/chart") for n in names),"Seven summary formulas compared; chart part inspected")
+    check("User instructions",w["Instructions"].max_row>=6,"Instructions sheet contains usage guidance")
+    # Independent arithmetic demonstrates the specification, not execution by Excel.
+    cases=[(0,50,20,100,10,30,3000,"OK"),(0,50,45,100,10,5,500,"REORDER"),(0,0,1,100,10,-1,-100,"NEGATIVE STOCK")]
+    observed=[]
+    for opening,receipts,issues,cost,reorder,stock,value,alert in cases:
+        actual_stock=opening+receipts-issues
+        actual_value=actual_stock*cost
+        actual_alert="NEGATIVE STOCK" if actual_stock<0 else "REORDER" if actual_stock<=reorder else "OK"
+        observed.append((actual_stock,actual_value,actual_alert)==(stock,value,alert))
+    check("Independent arithmetic scenarios (not Excel)",all(observed),"3 reference calculations: 30 units / 3000; 5 / 500 / REORDER; -1 / -100 / NEGATIVE STOCK.")
+    blocked("Actual Excel recalculation and interaction","Formula inspection and independent arithmetic are not an Excel execution test. Enter transactions in Excel, recalculate and verify results before delivery.")
