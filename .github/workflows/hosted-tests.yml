@@ -27,7 +27,7 @@ jobs:
             sleep 1
           done
           test "$ready" = 1
-          check() { expected="$1"; shift; actual=$(curl -sS -o /tmp/nexora-response -w '%{http_code}' "$@"); test "$actual" = "$expected"; }
+          check() { expected="$1"; shift; actual=$(curl -sS -o /tmp/nexora-response -w '%{http_code}' "$@"); if [ "$actual" != "$expected" ]; then echo "Expected HTTP $expected, received $actual"; return 1; fi; }
           check 401 "$URL/"
           check 401 "$URL/v1/crm/customers"
           if [ "$GITHUB_REF_NAME" = nexora-production-rc ]; then
@@ -38,6 +38,11 @@ jobs:
             check 200 -u "owner:$PASS" "$URL/lead-intelligence/custom-search/"
             check 200 -u "owner:$PASS" "$URL/lead-intelligence/trends/"
             check 200 -u "owner:$PASS" "$URL/lead-intelligence/"
+            check 401 "$URL/lead-intelligence/data/fsa-533.json"
+            check 200 -u "owner:$PASS" "$URL/lead-intelligence/data/fsa-533.json"
+            python -c 'import json; d=json.load(open("/tmp/nexora-response")); assert len(d["records"])>100 and d["source"]'
+            check 200 -u "owner:$PASS" "$URL/lead-intelligence/custom-search/cities.json.gz"
+            python -c 'import gzip,json; assert len(json.load(gzip.open("/tmp/nexora-response","rt")))>0'
           fi
           check 401 -u owner:wrong "$URL/"
           check 200 -u "owner:$PASS" "$URL/"
