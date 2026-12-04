@@ -1,7 +1,7 @@
 name: Professional integration verification
 on:
   push:
-    branches: [nexora-professional-v1, fix/external-deliverables, fix/document-intelligence]
+    branches: [nexora-professional-v1, fix/external-deliverables, fix/document-intelligence, fix/website-intelligence]
   workflow_dispatch:
 permissions:
   contents: read
@@ -45,3 +45,4 @@ jobs:
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8765/health
           node tests/professional-security.test.mjs
           node tests/professional-browser.test.mjs
+          node tests/website-functional.test.mjs

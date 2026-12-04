@@ -55,6 +55,10 @@ def inspect_artifact(kind, parameter, encoded):
                     raise ValueError("Unexpected active or embedded Office content")
                 check("Archive integrity",z.testzip() is None,f"{len(entries)} ZIP entries read and CRC checked")
             if kind=="external_zip":
+                if "index.html" in names:
+                    html=sorted(n for n in names if n.lower().endswith((".html",".htm")))
+                    _website_checks(data,names,html,check,blocked)
+                    blocked("Imported website browser behavior","Website candidate detected from root index.html. Test reviewed scripts, navigation, responsive layout and forms in an isolated browser before delivery.")
                 blocked("Archive contents and functionality","Archive paths and CRC were inspected; files were not extracted or executed. Review contents and test in an isolated environment.")
             elif kind=="source":
                 with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -192,40 +196,9 @@ def _invoice_checks(rows,check):
     expected.update({36:"=SUM(E15:E34)",38:"=ROUND(E36*E37,2)",40:"=ROUND((E36-E38)*E39,2)",41:"=E36-E38+E40",43:"=E41-E42"})
     check("Invoice formula cells",len(rows)==29 and all(rows[r-15][0]==formula for r,formula in expected.items()),"25 line amount and total formula cells compared to contract")
 
-class _Links(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.targets=[]
-        self.ids=set()
-    def handle_starttag(self,tag,attrs):
-        a=dict(attrs)
-        if a.get("id"): self.ids.add(a["id"])
-        for attr in ("href","src"):
-            if a.get(attr): self.targets.append(a[attr])
-
 def _website_checks(data,names,html,check,blocked):
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        parsed={}
-        failures=[]
-        warnings=[]
-        for name in html:
-            source=z.read(name).decode("utf-8")
-            audit=audit_html(source)
-            failures.extend(name+": "+c["check"] for c in audit["checks"] if c["status"]=="fail")
-            warnings.extend(name+": "+c["check"] for c in audit["checks"] if c["status"]=="warning")
-            p=_Links();p.feed(source);p.close();parsed[name]=p
-        missing=[]
-        for name,p in parsed.items():
-            for link in p.targets:
-                url=urlsplit(link)
-                if url.scheme or url.netloc: continue
-                path=unquote(url.path)
-                target=posixpath.normpath(posixpath.join(posixpath.dirname(name),path)) if path else name
-                if target not in names or (target in parsed and url.fragment and unquote(url.fragment) not in parsed[target].ids):
-                    missing.append(name+": "+link[:100])
-        check("Local website links and assets",not missing,f"{len(missing)} unresolved local targets"+("; "+", ".join(missing[:8]) if missing else ""))
-        check("Static website QA",not failures,f"{len(failures)} hard failures across {len(html)} HTML pages"+("; "+", ".join(failures[:8]) if failures else ""))
-        if warnings: blocked("Static website warnings",", ".join(warnings[:20]))
+    from website_package_checks import inspect_website
+    inspect_website(data,names,html,check,blocked)
 
 def _seo_checks(obj,check):
     if not isinstance(obj,dict):

@@ -62,3 +62,15 @@ class ExternalArtifactTests(unittest.TestCase):
         self.assertNotIn("Fail",checks.values())
         fake=inspect("external_pdf",b"%PDF-1.4\n%%EOF")
         self.assertTrue(any(c["requirement"]=="PDF parsing and rendering" and c["status"]=="Fail" for c in fake["checks"]))
+
+    def test_imported_website_package(self):
+        for broken in (False,True):
+            b=io.BytesIO()
+            with zipfile.ZipFile(b,"w") as z:
+                z.writestr("index.html",'<html lang="en"><head><title>Fixture</title><meta name="description" content="Test"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/assets/style.css"></head><body><main><h1>Fixture</h1><a href="/about/#target">About</a></main></body></html>')
+                z.writestr("about/index.html",'<html lang="en"><head><title>About</title><meta name="description" content="Test"><meta name="viewport" content="width=device-width"></head><body><main><h1 id="target">About</h1></main></body></html>')
+                z.writestr("assets/style.css","body {background:url('"+("missing.png" if broken else "image.png")+"')}")
+                z.writestr("assets/image.png",b"fixture")
+            checks={c["requirement"]:c["status"] for c in inspect("external_zip",b.getvalue())["checks"]}
+            self.assertEqual(checks["Local website links and assets"],"Fail" if broken else "Pass")
+            self.assertEqual(checks["Imported website browser behavior"],"Blocked")
