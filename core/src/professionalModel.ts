@@ -18,7 +18,7 @@ export type Kind=keyof typeof catalog;
 export type Spec={id:string;kind:Kind;parameter?:number|string;payload?:Record<string,unknown>};
 export type Check={requirement:string;status:"Pass"|"Fail"|"Blocked";actual:string};
 export type Inspection={kind:Kind;sha256:string;bytes:number;checks:Check[];method:string};
-export type Output={blob:Blob;filename:string;created:string;inspection?:Inspection};
+export type Output={blob:Blob;filename:string;created:string;inspection?:Inspection;blockedEvidence?:Record<string,string>};
 export type Job=Spec&{output?:Output;error?:string};
 export type Requirement={id:string;text:string;evidence:string;status:"Pending"|"Pass"|"Fail"|"Blocked"};
 export type Project={id:string;title:string;brief:string;revision:number;version:number;updated:string;approved:boolean;jobs:Job[];requirements:Requirement[];reviewed:boolean};
@@ -52,7 +52,7 @@ export function parseJobs(raw:string):Spec[]{
 }
 export function invalidate(p:Project):Project{return {...p,revision:p.revision+1,approved:false,reviewed:false,jobs:p.jobs.map(({output,error,...spec})=>spec),requirements:p.requirements.map(r=>({...r,status:"Pending",evidence:""}))}}
 export function canReview(p:Project):boolean{
- return p.approved&&p.jobs.length>0&&p.jobs.every(j=>!!j.output?.inspection&&!j.error&&j.output.inspection.checks.every(c=>c.status!=="Fail"))&&p.requirements.length>0&&p.requirements.every(r=>r.status==="Pass"&&r.evidence.trim().length>0);
+ return p.approved&&p.jobs.length>0&&p.jobs.every(j=>!!j.output?.inspection&&!j.error&&j.output.inspection.checks.every((c,i)=>c.status==="Pass"||(c.status==="Blocked"&&!!j.output?.blockedEvidence?.[String(i)]?.trim())))&&p.requirements.length>0&&p.requirements.every(r=>r.status==="Pass"&&r.evidence.trim().length>0);
 }
 function db():Promise<IDBDatabase>{
  return new Promise((resolve,reject)=>{const r=indexedDB.open("nexora-professional-v1",1);r.onupgradeneeded=()=>{r.result.createObjectStore("projects",{keyPath:"id"})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error("Close other Nexora tabs to open storage"))});
@@ -89,4 +89,4 @@ export async function inspect(spec:Spec,out:Output):Promise<Inspection>{
  return x;
 }
 export function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-export function report(p:Project){return {format:"nexora-professional-review-v1",title:p.title,brief:p.brief,projectId:p.id,revision:p.revision,reviewed:p.reviewed,requirements:p.requirements,jobs:p.jobs.map(j=>({id:j.id,kind:j.kind,filename:j.output?.filename,inspection:j.output?.inspection,error:j.error})),note:"Recorded review is not independent certification. No automatic client delivery."}}
+export function report(p:Project){return {format:"nexora-professional-review-v1",title:p.title,brief:p.brief,projectId:p.id,revision:p.revision,reviewed:p.reviewed,requirements:p.requirements,jobs:p.jobs.map(j=>({id:j.id,kind:j.kind,filename:j.output?.filename,inspection:j.output?.inspection,blockedEvidence:j.output?.blockedEvidence,error:j.error})),note:"Recorded review is not independent certification. No automatic client delivery."}}
