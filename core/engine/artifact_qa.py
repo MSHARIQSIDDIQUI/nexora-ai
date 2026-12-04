@@ -7,6 +7,7 @@ import io
 import json
 import re
 import zipfile
+import stat
 from openpyxl import load_workbook
 from docx import Document
 from website_qa import audit_html
@@ -46,6 +47,12 @@ def inspect_artifact(kind, parameter, encoded):
                 if any(x.flag_bits&1 or x.filename.startswith(("/", "\\")) or ".." in x.filename.replace("\\","/").split("/") for x in entries):
                     raise ValueError("Unsafe archive member")
                 names=set(z.namelist())
+                if len({n.casefold() for n in z.namelist()}) != len(entries):
+                    raise ValueError("Duplicate archive member")
+                if any(stat.S_ISLNK(x.external_attr >> 16) or re.match(r"^[A-Za-z]:", x.filename) or "\\" in x.filename for x in entries):
+                    raise ValueError("Unsafe archive member type or path")
+                if kind in {"inventory","financial","invoice","docx"} and any("vbaproject" in n.lower() or n.lower().startswith(("xl/embeddings/","word/embeddings/","xl/activex/","word/activex/")) for n in names):
+                    raise ValueError("Unexpected active or embedded Office content")
                 check("Archive integrity",z.testzip() is None,f"{len(entries)} ZIP entries read and CRC checked")
             if kind=="source":
                 with zipfile.ZipFile(io.BytesIO(data)) as z:
