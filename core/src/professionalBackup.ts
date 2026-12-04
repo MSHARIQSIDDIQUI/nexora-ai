@@ -1,0 +1,44 @@
+import {catalog,createProject,parseJobs,type Project,type Job,type Requirement} from "./professionalModel";
+
+const LIMIT=65_000_000;
+async function hash(bytes:Uint8Array){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("")}
+function encode(bytes:Uint8Array){let s="";for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s)}
+function decode(s:unknown){if(typeof s!=="string"||s.length>5_333_336||!/^[A-Za-z0-9+/]*={0,2}$/.test(s))throw Error("Invalid backup artifact encoding");const bytes=Uint8Array.from(atob(s),c=>c.charCodeAt(0));if(!bytes.length||bytes.length>4_000_000)throw Error("Invalid backup artifact size");return bytes}
+export async function exportBackup(project:Project):Promise<Blob>{
+ const jobs=await Promise.all(project.jobs.map(async ({output,...job})=>{
+  if(!output)return job;
+  const bytes=new Uint8Array(await output.blob.arrayBuffer());
+  const {blob,...metadata}=output;
+  return {...job,output:{...metadata,content:encode(bytes),sha256:await hash(bytes)}};
+ }));
+ const blob=new Blob([JSON.stringify({format:"nexora-professional-backup-v1",project:{...project,jobs}})],{type:"application/json"});
+ if(blob.size>LIMIT)throw Error("Backup exceeds 65 MB");
+ return blob;
+}
+export async function restoreBackup(file:Blob):Promise<Project>{
+ if(file.size>LIMIT||!file.size)throw Error("Invalid backup size");
+ const data=JSON.parse(await file.text());
+ if(data?.format!=="nexora-professional-backup-v1")throw Error("Unsupported backup format");
+ const p=data.project;
+ if(!p||typeof p.title!=="string"||typeof p.brief!=="string"||!Array.isArray(p.jobs)||p.jobs.length>10||!Array.isArray(p.requirements)||p.requirements.length>100)throw Error("Invalid project backup");
+ const restored=createProject(p.title,p.brief);
+ const specs=parseJobs(JSON.stringify(p.jobs.map((j:Job)=>({id:j.id,kind:j.kind,parameter:j.parameter,payload:j.payload}))));
+ const jobs:Job[]=[];
+ for(let i=0;i<specs.length;i++){
+  const spec=specs[i],old=p.jobs[i].output;
+  if(!old){jobs.push(spec);continue}
+  const bytes=decode(old.content);
+  if(await hash(bytes)!==old.sha256)throw Error("Backup file checksum mismatch: "+spec.id);
+  const c=catalog[spec.kind],blob=new Blob([bytes]);
+  if(["xlsx","docx","zip"].includes(c.ext)&&Array.from(bytes.subarray(0,4)).join(",")!=="80,75,3,4")throw Error("Invalid restored archive");
+  if(c.ext==="pdf"&&await blob.slice(0,5).text()!=="%PDF-")throw Error("Invalid restored PDF");
+  if(c.ext==="json")JSON.parse(await blob.text());
+  jobs.push({...spec,output:{blob,filename:"nexora-"+spec.kind+"."+c.ext,created:new Date().toISOString()}});
+ }
+ const requirements:Requirement[]=p.requirements.map((r:Requirement)=>{
+  if(!r||typeof r.text!=="string"||!r.text.trim()||r.text.length>2000)throw Error("Invalid requirement in backup");
+  return {id:crypto.randomUUID(),text:r.text,status:"Pending",evidence:""};
+ });
+ // Imported files are untrusted. Preserve bytes but never import approval or test claims.
+ return {...restored,jobs,requirements,approved:false,reviewed:false};
+}
