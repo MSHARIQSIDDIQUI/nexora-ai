@@ -42,6 +42,50 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Mobile layout overflows");
  await page.setViewportSize({width:1440,height:900});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Desktop layout overflows");
+
+ // Exercise the actual document forms, as well as the schema-based import path.
+ await page.getByRole("button",{name:"+ New project",exact:true}).click();
+ await page.getByLabel("Project name").fill("Document form QA fixture");
+ await page.getByLabel("Client brief").fill("Create a Word and PDF report from supplied content.");
+ await page.getByRole("button",{name:"Create project →"}).click();
+ await page.getByLabel("Deliverable type").selectOption("docx");
+ await page.getByLabel("Document title").fill("Document fixture");
+ await page.getByLabel("Supplied report content").fill("Synthetic test content.");
+ await page.getByRole("button",{name:"Add to execution plan"}).click();
+ await page.getByLabel("Deliverable type").selectOption("pdf");
+ await page.getByLabel("Document title").fill("PDF fixture");
+ await page.getByLabel("Supplied report content").fill("Synthetic test content.");
+ await page.getByRole("button",{name:"Add to execution plan"}).click();
+ await page.getByRole("button",{name:"Approve plan →"}).click();
+ await page.getByRole("button",{name:"Generate deliverables",exact:true}).click();
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll("button")).filter(b=>b.textContent==="Download draft file").length===2,{},{timeout:45000});
+ await page.getByRole("button",{name:"Proceed to verification →"}).click();
+ await page.getByRole("button",{name:"Run supported checks"}).click();
+ await page.getByText("PDF rendering and content",{exact:false}).waitFor({timeout:45000});
+ assert.equal(await page.locator(".pro-fail").count(),0);
+ // All ten supported native job types through the unified workspace.
+ await page.getByRole("button",{name:"+ New project",exact:true}).click();
+ await page.getByLabel("Project name").fill("Ten-engine QA fixture");
+ await page.getByLabel("Client brief").fill("Synthetic engine regression fixtures. No client data.");
+ await page.getByRole("button",{name:"Create project →"}).click();
+ await page.getByText("ChatGPT manual bridge for complex jobs",{exact:true}).click();
+ const site={brief:{business:"Synthetic studio"},approved:true,preset:"corporate",title:"Test website",description:"Example description",contact:"hello@example.com",services:[{title:"Service",description:"Example"}]};
+ const doc={kind:"Report",title:"Synthetic report",author:"QA",sections:[{heading:"Results",body:"Synthetic test content"}]};
+ const jobs=[{id:"inventory",kind:"inventory",parameter:100},{id:"financial",kind:"financial",parameter:2026},{id:"invoice",kind:"invoice",parameter:"PKR"},{id:"website",kind:"website",payload:site},{id:"multipage",kind:"multipage",payload:{home:site,pages:[{slug:"about",label:"About",title:"About us",description:"Our studio",sections:[{heading:"History",body:"Example"}]}]}},{id:"docx",kind:"docx",payload:doc},{id:"pdf",kind:"pdf",payload:doc},{id:"sql",kind:"sql",payload:{tables:[{name:"customers",columns:[{name:"id",type:"INTEGER",primary_key:true}]}]}},{id:"clean",kind:"clean",payload:{csv:"name,age\nAlice,30\nAlice,30"}},{id:"seo",kind:"seo",payload:{html:"<html><head><title>Example</title></head><body><h1>Example</h1></body></html>"}}];
+ await page.getByLabel("Paste ChatGPT job response").fill(JSON.stringify(jobs));
+ await page.getByRole("button",{name:"Import job plan"}).click();
+ await page.getByRole("button",{name:"Approve plan →"}).click();
+ await page.getByRole("button",{name:"Generate deliverables",exact:true}).click();
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll("button")).filter(b=>b.textContent==="Download draft file").length===10,{},{timeout:90000});
+ await page.getByRole("button",{name:"Proceed to verification →"}).click();
+ await page.getByRole("button",{name:"Run supported checks"}).click();
+ await page.getByText("SEO findings and scope",{exact:false}).waitFor({timeout:90000});
+ assert.equal(await page.locator(".pro-fail").count(),0);
+ assert.equal(await page.getByRole("button",{name:"Review delivery →"}).isEnabled(),true);
+ await page.getByRole("button",{name:"Review delivery →"}).click();
+ assert.equal(await page.getByRole("button",{name:"Record final review"}).isEnabled(),false);
+ console.log("Ten native engines: generated and inspected real files through hosted UI; unverified requirements block delivery.");
+
  assert.deepEqual(errors,[]);
  console.log("Browser integration: create, generate, inspect, block premature approval, reload stored file and evidence, mobile and desktop layout passed.");
  await context.close();
