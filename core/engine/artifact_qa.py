@@ -124,7 +124,7 @@ def _inventory_checks(w,names,capacity,check,blocked):
             if row[col]!=formula: mismatches.append(f"row {r}, column {col+1}")
     check("Stock, alert and valuation formula contract",not mismatches,f"{capacity*5} formula cells compared; mismatches: {len(mismatches)}"+("; "+", ".join(mismatches[:8]) if mismatches else ""))
     d=list(w["Dashboard"].iter_rows(min_row=2,max_row=8,max_col=2,values_only=True))
-    formulas=[f'=COUNTA(Inventory!A2:A{end})',f'=SUM(Inventory!G2:G{end})',f'=SUM(Inventory!J2:J{end})',f'=COUNTIF(Inventory!H2:H{end},"REORDER")',f'=COUNTIF(Inventory!H2:H{end},"NEGATIVE STOCK")',f'=COUNTIF(Inventory!H2:H{end},"DUPLICATE SKU")',f'=COUNTIFS(Inventory!A2:A{end},"<>",Inventory!I2:I{end},"")']
+    formulas=[f'=COUNTA(Inventory!A2:A{end})',f'=SUM(Inventory!G2:G{end})',f'=SUM(Inventory!J2:J{end})',f'=COUNTIF(Inventory!H2:H{end},"REORDER")',f'=COUNTIF(Inventory!H2:H{end},"NEGATIVE STOCK")',f'=COUNTIF(Inventory!H2:H{end},"DUPLICATE SKU")',f'=SUMPRODUCT(--(Inventory!A2:A{end}<>""),--(Inventory!I2:I{end}=""))']
     check("Dashboard formulas and chart",len(d)==7 and [r[1] for r in d]==formulas and any(n.startswith("xl/charts/chart") for n in names),"Seven summary formulas compared; chart part inspected")
     check("User instructions",w["Instructions"].max_row>=6,"Instructions sheet contains usage guidance")
     # Independent arithmetic demonstrates the specification, not execution by Excel.
