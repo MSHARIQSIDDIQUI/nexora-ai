@@ -6,7 +6,7 @@ const base="http://127.0.0.1:8765";
 const password=process.env.NEXORA_HOST_PASSWORD;assert.ok(password);
 const browser=await chromium.launch({headless:true});
 const results=[];
-function workbook(file,sheet){const path=file;const p=spawnSync("python",["-c","import sys,json; from openpyxl import load_workbook; w=load_workbook(sys.argv[1],read_only=True,data_only=True); print(json.dumps(list(w[sys.argv[2]].values),default=str)); w.close()",path,sheet],{encoding:"utf8"});assert.equal(p.status,0,p.stderr);return JSON.parse(p.stdout)}
+function workbook(file,sheet){const path=file;const p=spawnSync("python",["-c","import sys,json; from openpyxl import load_workbook; w=load_workbook(open(sys.argv[1],\'rb\'),read_only=True,data_only=True); print(json.dumps(list(w[sys.argv[2]].values),default=str)); w.close()",path,sheet],{encoding:"utf8"});assert.equal(p.status,0,p.stderr);return JSON.parse(p.stdout)}
 async function trial(id,fn){
  const context=await browser.newContext({httpCredentials:{username:"owner",password},acceptDownloads:true,viewport:{width:390,height:844}});
  const page=await context.newPage();page.on("dialog",d=>d.accept());
@@ -53,15 +53,15 @@ try{
   await r.getByRole("button",{name:"Load synthetic workflow"}).click();await r.getByText("2 nodes · 1 connections · 0 blocking issue(s)",{exact:true}).waitFor();
   const [d]=await Promise.all([page.waitForEvent("download"),r.getByRole("button",{name:"Download inactive workflow JSON"}).click()]);
   const w=JSON.parse(await readFile(await d.path(),"utf8"));assert.equal(w.active,false);assert.equal(w.nodes.length,2);assert.equal(w.connections["Manual Trigger"].main[0][0].node,"Prepare synthetic fields");
-  await r.getByLabel("Workflow JSON",{exact:true}).fill(JSON.stringify({...w,active:true}));await r.getByText("Workflow must explicitly have active:false",{exact:true}).waitFor();assert.equal(await r.getByRole("button",{name:"Download inactive workflow JSON"}).isEnabled(),false);
+  await r.locator("label").filter({hasText:/^Workflow JSON/}).locator("textarea").fill(JSON.stringify({...w,active:true}));await r.getByText("Workflow must explicitly have active:false",{exact:true}).waitFor();assert.equal(await r.getByRole("button",{name:"Download inactive workflow JSON"}).isEnabled(),false);
   return {file:d.suggestedFilename(),nodes:w.nodes.length,active:w.active,activeImportBlocked:true,scope:"Export and static validation only; n8n runtime not tested"};
  });
  await trial("SEO-01",async page=>{
   await page.goto(base+"/#seo-studio");const r=page.locator("#panel-seo-studio");
   await r.getByText("Load a discovered business",{exact:true}).click();await r.getByLabel("Business name",{exact:true}).fill("Synthetic website");await r.getByLabel("Website or page reference (optional)").fill("https://example.invalid/");
-  await r.getByLabel("Page HTML",{exact:true}).fill("<html><head></head><body><img src='example.png'><a href='#'>Link</a></body></html>");await r.getByRole("button",{name:"Run SEO audit"}).click();await r.getByText("Page title — review",{exact:true}).waitFor();
+  await r.locator("label").filter({hasText:/^Page HTML/}).locator("textarea").fill("<html><head></head><body><img src='example.png'><a href='#'>Link</a></body></html>");await r.getByRole("button",{name:"Run SEO audit"}).click();await r.getByText("Page title — review",{exact:true}).waitFor();
   await r.getByText("Compare before and after audit",{exact:true}).click();await r.getByRole("button",{name:"Save current audit as baseline"}).click();
-  await r.getByLabel("Page HTML",{exact:true}).fill("<html lang='en'><head><title>Fixture</title><meta name='description' content='Example'><meta name='viewport' content='width=device-width'><link rel='canonical' href='https://example.invalid/'></head><body><h1>Fixture</h1><img src='example.png' alt='Example' width='100' height='50'><a href='/about'>About</a></body></html>");await r.getByRole("button",{name:"Run SEO audit"}).click();await r.getByText("0 checks need review",{exact:true}).waitFor();
+  await r.locator("label").filter({hasText:/^Page HTML/}).locator("textarea").fill("<html lang='en'><head><title>Fixture</title><meta name='description' content='Example'><meta name='viewport' content='width=device-width'><link rel='canonical' href='https://example.invalid/'></head><body><h1>Fixture</h1><img src='example.png' alt='Example' width='100' height='50'><a href='/about'>About</a></body></html>");await r.getByRole("button",{name:"Run SEO audit"}).click();await r.getByText("0 checks need review",{exact:true}).waitFor();
   // Details may remain closed after result is replaced.
   const summary=r.getByText("Compare before and after audit",{exact:true});if(!(await summary.evaluate(el=>el.parentElement.open)))await summary.click();
   await r.getByText("Page title: review → pass",{exact:true}).waitFor();
