@@ -1,4 +1,4 @@
-import {catalog,createProject,parseJobs,isExternal,safeExternalName,validateBenchmark,validateClient,type Project,type Job,type Requirement} from "./professionalModel";
+import {catalog,createProject,parseJobs,isExternal,safeExternalName,validateBenchmark,validateClient,type Project,type Job,type Spec,type Requirement} from "./professionalModel";
 
 import {restoreResearch} from "./professionalResearch";
 const LIMIT=65_000_000;
@@ -24,7 +24,7 @@ export async function restoreBackup(file:Blob):Promise<Project>{
  if(!p||typeof p.title!=="string"||typeof p.brief!=="string"||!Array.isArray(p.jobs)||p.jobs.length>10||!Array.isArray(p.requirements)||p.requirements.length>100)throw Error("Invalid project backup");
  const restored=createProject(p.title,p.brief);
  const ids=new Set<string>();
- const specs=p.jobs.map((j:Job)=>{if(!j||typeof j.id!=="string"||!j.id.trim()||j.id.length>80||ids.has(j.id))throw Error("Invalid backup job ID");ids.add(j.id);if(["external_xlsx","external_docx","external_pdf","external_zip"].includes(j.kind)){if(!j.output)throw Error("Missing imported file");return {id:j.id,kind:j.kind};}return parseJobs(JSON.stringify([{id:j.id,kind:j.kind,parameter:j.parameter,payload:j.payload}]))[0];});
+ const specs:Spec[]=p.jobs.map((j:Job):Spec=>{if(!j||typeof j.id!=="string"||!j.id.trim()||j.id.length>80||ids.has(j.id))throw Error("Invalid backup job ID");ids.add(j.id);if(["external_xlsx","external_docx","external_pdf","external_zip"].includes(j.kind)){if(!j.output)throw Error("Missing imported file");return {id:j.id,kind:j.kind};}return parseJobs(JSON.stringify([{id:j.id,kind:j.kind,parameter:j.parameter,payload:j.payload}]))[0];});
  const jobs:Job[]=[];
  for(let i=0;i<specs.length;i++){
   const spec=specs[i],old=p.jobs[i].output;
