@@ -62,6 +62,8 @@ def inspect_artifact(kind, parameter, encoded):
                     html=sorted(n for n in names if n.lower().endswith((".html",".htm")))
                     _website_checks(data,names,html,check,blocked)
                     blocked("Imported website browser behavior","Website candidate detected from root index.html. Test reviewed scripts, navigation, responsive layout and forms in an isolated browser before delivery.")
+                from software_checks import is_source_candidate, inspect_source
+                if is_source_candidate(names):inspect_source(data,names,check,blocked)
                 blocked("Archive contents and functionality","Archive paths and CRC were inspected; files were not extracted or executed. Review contents and test in an isolated environment.")
             elif kind=="source":
                 with zipfile.ZipFile(io.BytesIO(data)) as z:
@@ -70,6 +72,9 @@ def inspect_artifact(kind, parameter, encoded):
                     package_source(SourceBundle(files=files))
                     check("Source bundle structure",True,f"{len(files)} UTF-8 files validated against source path and size rules")
                     check("Development instructions",any(n.lower()=="readme.md" for n in names),"README.md is required for custom project delivery")
+                from software_checks import inspect_source
+                from software_checks import is_source_candidate
+                if is_source_candidate(names):inspect_source(data,names,check,blocked)
                 blocked("Custom application execution and security","Run reviewed source in a disposable external environment. Verify dependencies, functional tests and client requirements; source was not executed.")
             elif kind in {"docx","external_docx"}:
                 check("Word document structure",{"word/document.xml","[Content_Types].xml"}<=names,"Required document parts checked")

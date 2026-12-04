@@ -93,3 +93,16 @@ class ExternalArtifactTests(unittest.TestCase):
                 self.assertEqual(checks["Potential unfinished slide text"],"Blocked")
                 self.assertEqual(checks["Potential off-slide objects"],"Blocked")
                 self.assertEqual(checks["Presentation visual and functional review"],"Blocked")
+
+    def test_source_static_checks(self):
+        for invalid in (False,True):
+            b=io.BytesIO()
+            with zipfile.ZipFile(b,"w") as z:
+                z.writestr("README.md","Synthetic fixture")
+                z.writestr("app.py","def broken(:" if invalid else "def add(a,b):\n    return a+b\n")
+                z.writestr("tests/test_app.py","import unittest\n")
+                z.writestr("package.json",'{"scripts":{"test":"example"}}')
+            for kind in ("source","external_zip"):
+                checks={c["requirement"]:c["status"] for c in inspect(kind,b.getvalue())["checks"]}
+                self.assertEqual(checks["Python syntax and JSON manifest parsing"],"Fail" if invalid else "Pass")
+                self.assertEqual(checks["Software functional tests and dependency review"],"Blocked")

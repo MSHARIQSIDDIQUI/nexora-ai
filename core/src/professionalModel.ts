@@ -10,7 +10,7 @@ export const catalog = {
   external_xlsx:{label:"Imported Excel workbook",url:"",ext:"xlsx",mime:"spreadsheetml",limit:"Structural, formula reference and cached-error inspection; independent calculation and client acceptance required."},
   external_docx:{label:"Imported Word document",url:"",ext:"docx",mime:"wordprocessingml",limit:"Text, headings, tables, page setup, placeholders and external-link inspection; pagination and content require human review."},
   external_pdf:{label:"Imported PDF",url:"",ext:"pdf",mime:"application/pdf",limit:"Bounded PDF parsing, page rendering and text extraction; visual quality and content require human review."},
-  external_zip:{label:"Imported ZIP archive",url:"",ext:"zip",mime:"application/zip",limit:"Bounded archive inspection; root index.html triggers website link, asset and markup checks. Imported scripts are never executed."},
+  external_zip:{label:"Imported ZIP archive",url:"",ext:"zip",mime:"application/zip",limit:"Bounded archive inspection; root index.html triggers website link, asset and markup checks. Source candidates also receive static syntax and manifest checks. Imported scripts are never executed."},
   inventory:{label:"Inventory workbook",url:"/v1/inventory/template",ext:"xlsx",mime:"spreadsheetml",limit:"1–500 products, 2,000 transaction rows; current-unit-cost valuation. Excel recalculation required."},
   financial:{label:"Financial workbook",url:"/v1/financial/template",ext:"xlsx",mime:"spreadsheetml",limit:"Cash-flow management template; not audited financial statements."},
   invoice:{label:"Invoice workbook",url:"/v1/invoice/template",ext:"xlsx",mime:"spreadsheetml",limit:"20 line items; local tax rules require review."},
@@ -20,7 +20,7 @@ export const catalog = {
   pdf:{label:"PDF report",url:"/v1/pdf/generate",ext:"pdf",mime:"application/pdf",limit:"Uses supplied content; review every page."},
   sql:{label:"Database schema",url:"/v1/sql/schema",ext:"sql",mime:"text/plain",limit:"Schema generation only; database execution requires review."},
   clean:{label:"CSV data cleaning",url:"/v1/data/clean",ext:"json",mime:"application/json",limit:"Supplied CSV; review source-to-output transformations."},
-  source:{label:"Custom application source",url:"/v1/projects/package",ext:"zip",mime:"application/zip",limit:"Supplied text source files only; no installation, arbitrary execution or automatic security certification."},
+  source:{label:"Custom application source",url:"/v1/projects/package",ext:"zip",mime:"application/zip",limit:"Supplied text source files; static Python/JSON checks and dependency inventory. No hosted arbitrary execution or security certification."},
   seo:{label:"SEO HTML audit",url:"/v1/seo/audit",ext:"json",mime:"application/json",limit:"Supplied HTML only; no live search rankings or crawl."}
 } as const;
 export type Kind=keyof typeof catalog;
