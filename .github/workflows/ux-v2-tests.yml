@@ -2,7 +2,7 @@ name: UX V2 acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [nexora-ux-v2, nexora-production-rc, nexora-professional-v1]
+    branches: [nexora-ux-v2, nexora-production-rc, nexora-professional-v1, fix-json-import-20261204]
 permissions:
   contents: read
 jobs:
@@ -44,6 +44,27 @@ jobs:
             await page.locator('#panel-'+id).waitFor({state:'visible'});
             assert.equal(await page.locator('.nx-tools > section:visible').count(),1);
           }
+          await page.goto('http://127.0.0.1:4173/#chatgpt-execution');
+          const bridge=page.locator('#chatgpt-execution');
+          await bridge.getByRole('textbox',{name:'Client requirements',exact:true}).fill('Create an inventory spreadsheet.');
+          await bridge.getByRole('button',{name:'Prepare capability assessment'}).click();
+          const prompt=await bridge.getByRole('textbox',{name:'Capability assessment prompt'}).inputValue();
+          const requestId=JSON.parse(prompt.match(/Schema example: ([^\n]+)/)[1]).requestId;
+          const valid={requestId,requirements:[{requirement:'Inventory spreadsheet',disposition:'supported',capabilities:['Spreadsheet tools'],gap:'',limitation:'Template only',evidence:[{source:'brief',quote:'Create an inventory spreadsheet.'}]}]};
+          const pasted=JSON.stringify(valid).replace(/[\[\]]/g,c=>'\\'+c);
+          const response=bridge.getByRole('textbox',{name:'Capability assessment response (JSON)'});
+          await response.fill(pasted);
+          await bridge.getByRole('button',{name:'Repair JSON'}).click();
+          assert.deepEqual(JSON.parse(await response.inputValue()),valid);
+          await bridge.getByRole('button',{name:'Validate capability assessment'}).click();
+          await bridge.getByText('Assessment validated.',{exact:false}).waitFor();
+          assert.equal(await bridge.getByRole('button',{name:'Copy execution task'}).isEnabled(),false);
+          await bridge.getByRole('checkbox',{name:/I reviewed the evidence/}).check();
+          assert.equal(await bridge.getByRole('button',{name:'Copy execution task'}).isEnabled(),true);
+          await response.fill(JSON.stringify({...valid,requestId:'wrong-request'}));
+          await bridge.getByRole('button',{name:'Validate capability assessment'}).click();
+          await bridge.getByText('Response belongs to a different assessment request.').waitFor();
+          assert.equal(await bridge.getByRole('button',{name:'Copy execution task'}).isEnabled(),false);
           await page.goto('http://127.0.0.1:4173/#orchestrator');
           const coordinator=page.locator('#orchestrator');
           await coordinator.getByRole('textbox',{name:'Client brief'}).fill('Synthetic data cleaning test');
@@ -51,7 +72,7 @@ jobs:
           const site={brief:{business:'Atelier Vale (fictional)',niche:'interior design',mandatory:['Three services','Contact information','Responsive layout'],acceptance:['Working internal navigation','Readable text']},approved:true,preset:'luxury-editorial',title:'Spaces with a sense of belonging',description:'Thoughtful residential interiors, from concept to completion.',contact:'hello@example.com',services:[{title:'Residential design',description:'Considered living spaces.'},{title:'Space planning',description:'Practical and elegant layouts.'},{title:'Material consultation',description:'A cohesive palette of finishes.'}],hero:'editorial'};
           const doc={kind:'Report',title:'Synthetic report',author:'Nexora QA',sections:[{heading:'Results',body:'Synthetic test content'}]};
           const jobs=[{id:'inventory',kind:'inventory',parameter:50},{id:'financial',kind:'financial',parameter:2026},{id:'invoice',kind:'invoice',parameter:'USD'},{id:'website',kind:'website',payload:site},{id:'multipage',kind:'multipage',payload:{home:site,pages:[{slug:'about',label:'About',title:'About us',sections:[{heading:'Team',body:'Fictional team'}]}]}},{id:'docx',kind:'docx',payload:doc},{id:'pdf',kind:'pdf',payload:doc},{id:'sql',kind:'sql',payload:{tables:[{name:'customers',columns:[{name:'id',type:'INTEGER',primary_key:true}]}]}},{id:'clean',kind:'clean',payload:{csv:'name,age\nAlice,30\nAlice,30'}},{id:'seo',kind:'seo',payload:{html:'<html><head><title>Demo</title></head><body><h1>Demo</h1></body></html>'}}];
-          await raw.fill(JSON.stringify(jobs));
+          await raw.fill('```json\n'+JSON.stringify(jobs)+'\n```');
           await coordinator.getByRole('button',{name:'Validate jobs'}).click();
           await coordinator.getByRole('checkbox',{name:'Approve these jobs'}).check();
           await coordinator.getByRole('button',{name:'Execute ordered jobs'}).click();
