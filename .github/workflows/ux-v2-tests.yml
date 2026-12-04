@@ -2,7 +2,7 @@ name: UX V2 acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [nexora-ux-v2, nexora-production-rc]
+    branches: [nexora-ux-v2, nexora-production-rc, nexora-professional-v1]
 permissions:
   contents: read
 jobs:
@@ -35,7 +35,8 @@ jobs:
           import assert from 'node:assert/strict';
           const browser=await chromium.launch({headless:true});
           const page=await browser.newPage({viewport:{width:1440,height:900}});
-          await page.goto('http://127.0.0.1:4173/');
+          await page.goto('http://127.0.0.1:4173/#legacy');
+          await page.locator('.nx-sidebar').waitFor();
           const ids=await page.locator('.nx-sidebar a[href^="#"]').evaluateAll(a=>[...new Set(a.map(x=>x.hash.slice(1)))].filter(x=>x!=='overview'));
           assert.equal(ids.length,24);
           for(const id of ids){

@@ -2,7 +2,7 @@ name: Hosted acceptance tests
 on:
   workflow_dispatch:
   push:
-    branches: [nexora-core-v0.1, nexora-production-rc]
+    branches: [nexora-core-v0.1, nexora-production-rc, nexora-professional-v1]
     paths: ['Dockerfile', 'core/**', '.github/workflows/hosted-tests.yml']
 permissions:
   contents: read
@@ -30,10 +30,10 @@ jobs:
           check() { expected="$1"; shift; actual=$(curl -sS -o /tmp/nexora-response -w '%{http_code}' "$@"); if [ "$actual" != "$expected" ]; then echo "Expected HTTP $expected, received $actual"; return 1; fi; }
           check 401 "$URL/"
           check 401 "$URL/v1/crm/customers"
-          if [ "$GITHUB_REF_NAME" = nexora-production-rc ]; then
+          if [ "$GITHUB_REF_NAME" = nexora-production-rc ] || [ "$GITHUB_REF_NAME" = nexora-professional-v1 ]; then
             check 401 "$URL/v1/release"
             check 200 -u "owner:$PASS" "$URL/v1/release"
-            python -c 'import json,os; r=json.load(open("/tmp/nexora-response")); assert r["version"]=="0.2.0-rc.1" and r["commit"]==os.environ["GITHUB_SHA"] and r["built_at"]!="not reported"'
+            python -c 'import json,os; r=json.load(open("/tmp/nexora-response")); assert r["version"]=="1.0.0-rc.1" and r["commit"]==os.environ["GITHUB_SHA"] and r["built_at"]!="not reported"'
             check 401 "$URL/lead-intelligence/custom-search/"
             check 200 -u "owner:$PASS" "$URL/lead-intelligence/custom-search/"
             check 200 -u "owner:$PASS" "$URL/lead-intelligence/trends/"
