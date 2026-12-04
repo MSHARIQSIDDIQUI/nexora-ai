@@ -1,5 +1,6 @@
 """Original reusable static website components. No remote dependencies."""
 from html import escape
+import re
 
 COMPONENTS={
  "navigation":["classic","centered","minimal"],
@@ -25,7 +26,11 @@ def render_component(kind, variant, data):
         cards="".join('<article><h3>'+escape(str(i["title"]))+'</h3><p>'+escape(str(i["description"]))+'</p></article>' for i in items)
         return f'<section id="services" class="{cls}"><h2>{e("title") or "Our services"}</h2><div class="service-items">{cards}</div></section>'
     if kind=="cta":
-        return f'<section id="contact" class="{cls}"><h2>{e("title")}</h2><p>{e("description")}</p><p>{e("contact")}</p></section>'
+        number=str(data.get("call_number",""))
+        if number and not re.fullmatch(r"\+[1-9][0-9]{6,14}",number):
+            raise ValueError("Supply an international phone number beginning with +")
+        contact=f'<a class="action" href="tel:{number}">{number}</a>' if number else e("contact")
+        return f'<section id="contact" class="{cls}"><h2>{e("title")}</h2><p>{e("description")}</p><p>{contact}</p></section>'
     return f'<footer class="{cls}"><strong>{e("brand")}</strong><p>{e("description")}</p></footer>'
 
 CSS = """

@@ -19,6 +19,7 @@ class WebsiteInput(BaseModel):
     title: str = Field(min_length=1,max_length=200)
     description: str = Field(max_length=2000)
     contact: str = Field(max_length=500)
+    call_number: str = Field(default="",max_length=16,pattern=r"^(?:\+[1-9][0-9]{6,14})?$")
     services: list[Service] = Field(min_length=1,max_length=12)
     navigation: Literal["classic","centered","minimal"]="classic"
     hero: Literal["editorial","centered","split","bold"]="split"
@@ -43,7 +44,7 @@ def compose(site: WebsiteInput):
     nav=render_component("navigation",site.navigation,{"brand":brand})
     hero=render_component("hero",site.hero,{"title":site.title,"description":site.description,"eyebrow":brand})
     services=render_component("services",site.service_layout,{"items":[s.model_dump() for s in site.services]})
-    cta=render_component("cta",site.cta,{"title":"Contact us","contact":site.contact})
+    cta=render_component("cta",site.cta,{"title":"Contact us","contact":site.contact,"call_number":site.call_number})
     footer=render_component("footer",site.footer,{"brand":brand})
     html='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+escape(site.title)+'</title><meta name="description" content="'+escape(site.description,quote=True)+'"><link rel="stylesheet" href="style.css"></head><body>'+nav+'<main>'+hero+services+cta+'</main>'+footer+'</body></html>'
     warnings=["Static single-page website only. No booking, payment, login or backend functionality is implemented.","Free-text instructions and reference URLs require separate review.","All client requirements and acceptance criteria remain unverified."]
