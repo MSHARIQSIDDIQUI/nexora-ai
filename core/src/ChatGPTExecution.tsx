@@ -133,6 +133,17 @@ function ExecutionContext({project}: {project: string}) {
     }
   }
 
+  function handoffNative() {
+    try {
+      requireActiveProject();
+      if (!approved || !assessment || !inputs.brief.trim()) throw new Error("Approve the current assessment first");
+      if (!window.confirm("Replace the shared brief with the current project requirements? Native job selection still requires separate review.")) return;
+      localStorage.setItem("nexora-shared-brief-v1", inputs.brief);
+      window.dispatchEvent(new Event("nexora-brief-changed"));
+      window.location.hash = "orchestrator";
+    } catch (error) { setStatus(String(error)); }
+  }
+
   const normalizedBrief = normalize(inputs.brief);
   const matches = capabilities.filter(([, , words]) =>
     words.split(",").some(word => normalizedBrief.includes(normalize(word))),
@@ -202,7 +213,7 @@ function ExecutionContext({project}: {project: string}) {
         if (activeProject() === project) setApproved(e.target.checked);
       }}/> I reviewed the evidence and approve this assessment for the execution task</label>
     </>}
-    {approved && assessment && <section aria-label="Gap resolution and execution"><h3>Resolve and execute</h3><p>Approval authorizes preparing a handoff, not automatic execution or delivery. Use the existing coordinator for native files and ChatGPT for custom work. Verify every actual artifact separately.</p><div><a href="#orchestrator">Open native execution coordinator</a>{" · "}<a href="#custom-project">Open Custom Project</a>{" · "}<a href="#acceptance-tests">Open Test and repair</a></div>{clarification && <><button onClick={() => void copy(clarification)}>Copy clarification questions task</button><p>{questions.length} unclear requirements remain blocked until answered. Update the inputs and reassess before implementing those requirements.</p></>}{gaps.some(row=>row.disposition!=="unclear") && <button onClick={() => void copy(execution)}>Copy gap resolution and implementation task</button>}</section>}
+    {approved && assessment && <section aria-label="Gap resolution and execution"><h3>Resolve and execute</h3><p>Approval authorizes preparing a handoff, not automatic execution or delivery. Use the existing coordinator for native files and ChatGPT for custom work. Verify every actual artifact separately.</p><div><button onClick={handoffNative}>Send brief to native execution coordinator</button>{" · "}<a href="#custom-project">Open Custom Project</a>{" · "}<a href="#acceptance-tests">Open Test and repair</a></div>{clarification && <><button onClick={() => void copy(clarification)}>Copy clarification questions task</button><p>{questions.length} unclear requirements remain blocked until answered. Update the inputs and reassess before implementing those requirements.</p></>}{gaps.some(row=>row.disposition!=="unclear") && <button onClick={() => void copy(execution)}>Copy gap resolution and implementation task</button>}</section>}
     <details>
       <summary>How to work with ChatGPT</summary>
       <p>Open ChatGPT, paste the task and attach only authorized files. Review the returned deliverables. Import source bundles in Custom Project, record observed tests in Acceptance Tests and export reviewed packages in Delivery.</p>
