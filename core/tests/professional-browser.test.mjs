@@ -79,6 +79,14 @@ try{
  await page.getByLabel("Estimated project value").fill("250.50");
  await page.getByRole("button",{name:"Save client record"}).click();
  await page.getByText("Saved stage: Proposal · Estimated USD 250.50 · Follow-up not scheduled",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Opportunities",exact:true}).click();
+ await page.getByRole("heading",{name:"Opportunity pipeline",exact:true}).waitFor();
+ await page.getByText("Open estimated value: USD 250.50",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Open opportunity",exact:true}).click();
+ await page.getByText("Draft client quotation",{exact:true}).click();
+ await page.getByLabel("Quotation scope").fill("Synthetic fixture deliverable");
+ const [quotation]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Download draft quotation DOCX",exact:true}).click()]);
+ assert.equal(quotation.suggestedFilename(),"nexora-draft-quotation.docx");
 
  // Export a real project backup and restore the file without trusting old approvals.
  await page.getByText("Backup and recovery",{exact:true}).click();

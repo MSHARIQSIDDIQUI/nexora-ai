@@ -78,3 +78,5 @@
 .professional .pro-next small{display:block;font-size:10px;color:var(--pro-muted);letter-spacing:1px}
 .professional .pro-next strong{display:block;margin-top:4px;font-size:15px}
 @media(max-width:760px){.professional .pro-top{gap:9px}.professional .pro-nav{width:100%;justify-content:space-between;gap:8px}.professional .pro-theme{margin-left:auto}.professional .pro-tool-directory{grid-template-columns:1fr;padding:14px 16px}.professional .pro-project-list,.professional .pro-search{grid-column:1/-1}.professional .pro-project-list{max-height:28vh}.professional .pro-next{align-items:flex-start}.professional .pro-next button{width:100%}}
+
+.professional .pro-pipeline-list{max-height:55vh;overflow:auto}.professional .pro-pipeline-list .pro-item button{margin:0}

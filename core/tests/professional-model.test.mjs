@@ -135,3 +135,12 @@ test("Research provenance and legacy snapshot compatibility",()=>{
  const legacy={...snap,rows:rows.map(({provider,datasetSource,retrievalMethod,retrieved,websiteSource,websiteBasis,websiteExtractDate,attribution,licence,websiteAttribution,websiteLicence,...rest})=>rest)};
  assert.equal(restoreResearch([legacy])[0].rows[0].provider,"");
 });
+
+import {pipeline,leadClient,quotationPayload} from "../src/professionalCRM.ts";
+test("project opportunities preserve provenance, sum exact amounts by currency and filter due",()=>{
+ const p=createProject("One","Synthetic scope"),q=createProject("Two","Synthetic scope"),r=createProject("Three","Synthetic scope"),s=createProject("Closed","Synthetic scope");
+ const lead=leadClient({id:"fsa:1",business:"Synthetic client",provider:"FSA",source:"https://ratings.food.gov.uk/business/1",release:"2026-01-01",address:"Example"},"2026-01-01T00:00:00Z");
+ p.client={...lead,estimate:"0.10",followUp:"2026-01-01"};q.client={...lead,estimate:"0.20",stage:"Proposal"};r.client={...lead,currency:"PKR",estimate:"250.50"};s.client={...lead,estimate:"1000",stage:"Closed",followUp:"2026-01-01"};
+ const x=pipeline([p,q,r,s],"2026-01-02");assert.deepEqual(x.totals,[{currency:"PKR",value:"250.50"},{currency:"USD",value:"0.30"}]);assert.equal(x.due.length,1);assert.equal(x.due[0].project.id,p.id);
+ assert.equal(p.client.lead.provider,"FSA");const payload=quotationPayload(p,"Synthetic scope","Test terms");assert.match(payload.sections[2].body,/USD 0.10/);assert.ok(!JSON.stringify(payload).includes("ratings.food.gov.uk"));
+});

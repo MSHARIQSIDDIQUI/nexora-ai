@@ -1,7 +1,7 @@
 name: Professional integration verification
 on:
   push:
-    branches: [nexora-professional-v1, fix/external-deliverables, fix/document-intelligence, fix/website-intelligence, fix/presentation-intelligence, fix/software-intelligence, fix/repair-intelligence, fix/unified-project-handoff, fix/unified-workspace-ux, fix/research-intelligence]
+    branches: [nexora-professional-v1, fix/external-deliverables, fix/document-intelligence, fix/website-intelligence, fix/presentation-intelligence, fix/software-intelligence, fix/repair-intelligence, fix/unified-project-handoff, fix/unified-workspace-ux, fix/research-intelligence, fix/professional-crm]
   workflow_dispatch:
 permissions:
   contents: read

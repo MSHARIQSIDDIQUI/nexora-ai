@@ -58,14 +58,17 @@ export function validateBenchmark(value:unknown):BenchmarkSource{
 
 export const clientStages=["Prospect","Qualified","Proposal","Funded","In progress","Delivered","Closed","Lost"] as const;
 export const clientCurrencies=["USD","GBP","EUR","PKR","AED","CAD","AUD","SAR"] as const;
-export type ClientRecord={organization:string;contact:string;stage:typeof clientStages[number];currency:typeof clientCurrencies[number];estimate:string;followUp:string;notes:string};
+export type LeadReference={id:string;provider:string;source:string;release:string;address:string;captured:string};
+export type ClientRecord={lead?:LeadReference;organization:string;contact:string;stage:typeof clientStages[number];currency:typeof clientCurrencies[number];estimate:string;followUp:string;notes:string};
 export function validateClient(value:unknown):ClientRecord{
  if(!value||typeof value!=="object")throw Error("Invalid client record");
  const c=value as ClientRecord;
  if(typeof c.organization!=="string"||!c.organization.trim()||c.organization.length>200||typeof c.contact!=="string"||c.contact.length>200||typeof c.notes!=="string"||c.notes.length>3000)throw Error("Check client name, contact and notes");
  if(!clientStages.includes(c.stage)||!clientCurrencies.includes(c.currency)||typeof c.estimate!=="string"||!/^\d{1,9}(\.\d{1,2})?$/.test(c.estimate))throw Error("Check opportunity stage, currency and amount");
  if(typeof c.followUp!=="string"||(c.followUp!==""&&(!/^\d{4}-\d{2}-\d{2}$/.test(c.followUp)||!Number.isFinite(Date.parse(c.followUp))||new Date(c.followUp).toISOString().slice(0,10)!==c.followUp)))throw Error("Invalid follow-up date");
- return {organization:c.organization.trim(),contact:c.contact.trim(),stage:c.stage,currency:c.currency,estimate:c.estimate,followUp:c.followUp,notes:c.notes};
+ let lead:LeadReference|undefined;
+ if(c.lead!==undefined){const r=c.lead;if(!r||typeof r!=="object"||!["id","provider","source","release","address","captured"].every(k=>typeof r[k as keyof LeadReference]==="string"&&r[k as keyof LeadReference].length<=2048)||!r.id.trim()||!r.provider.trim()||!Number.isFinite(Date.parse(r.captured)))throw Error("Invalid lead reference");const url=new URL(r.source);if(!["http:","https:"].includes(url.protocol)||url.username||url.password)throw Error("Invalid lead source");lead={id:r.id,provider:r.provider,source:url.href,release:r.release,address:r.address,captured:r.captured};}
+ return {organization:c.organization.trim(),contact:c.contact.trim(),stage:c.stage,currency:c.currency,estimate:c.estimate,followUp:c.followUp,notes:c.notes,lead};
 }
 
 export type Project={id:string;title:string;brief:string;revision:number;version:number;updated:string;approved:boolean;jobs:Job[];requirements:Requirement[];reviewed:boolean;research?:ResearchSnapshot[];benchmark?:BenchmarkSource;client?:ClientRecord};
