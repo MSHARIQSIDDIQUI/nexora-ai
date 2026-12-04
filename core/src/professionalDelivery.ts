@@ -14,7 +14,8 @@ export async function deliveryZip(p:Project):Promise<Blob>{
  const manifest={format:"nexora-client-delivery-v1",files:entries.map((e,i)=>({name:e.name,bytes:e.bytes.length,sha256:p.jobs[i].output!.inspection!.sha256})),note:"Files reviewed by the project operator. This manifest does not certify independent testing."};
  entries.push({name:"delivery-manifest.json",bytes:new TextEncoder().encode(JSON.stringify(manifest,null,2))});
  const parts:ArrayBuffer[]=[],central:ArrayBuffer[]=[];
- const crc=(b:Uint8Array)=>{let c=0xffffffff;for(const v of b){c^=v;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0)}return (c^0xffffffff)>>>0};
+ const crcTable=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let k=0;k<8;k++)c=(c>>>1)^((c&1)?0xedb88320:0);return c>>>0});
+ const crc=(b:Uint8Array)=>{let c=0xffffffff;for(const v of b)c=(c>>>8)^crcTable[(c^v)&255];return (c^0xffffffff)>>>0};
  let offset=0,centralSize=0;
  const header=(size:number)=>{const buffer=new ArrayBuffer(size);return {buffer,d:new DataView(buffer)}};
  for(const e of entries){

@@ -9,8 +9,12 @@ try{
  const page=await context.newPage();
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
  page.on("dialog",d=>d.accept());
+ const started=Date.now();
  await page.goto(base+"/");
  await page.getByRole("heading",{name:"Start with the client brief"}).waitFor();
+ const initial=await page.evaluate(()=>performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".js")).map(r=>({url:r.name,bytes:r.decodedBodySize})));
+ assert.ok(initial.every(r=>!r.url.includes("LegacyWorkspace")),"Legacy tools loaded on initial route");
+ console.log("PERFORMANCE initial workspace",JSON.stringify({elapsedMs:Date.now()-started,jsBytes:initial.reduce((a,r)=>a+r.bytes,0),resources:initial}));
  await page.getByLabel("Project name").fill("Inventory QA fixture");
  await page.getByLabel("Client brief").fill("Create a 100-product inventory workbook with stock formulas and dashboard.");
  await page.getByRole("button",{name:"Create project →"}).click();
@@ -188,6 +192,10 @@ try{
  assert.ok(bytes.includes(Buffer.from("delivery-manifest.json")));
  console.log("Source archive and gated delivery ZIP tested with synthetic fixture.");
 
+ await page.goto(base+"/#crm-studio");
+ await page.getByRole("heading",{name:"Local CRM demo",exact:true}).waitFor({timeout:30000});
+ await page.goto(base+"/#professional");
+ await page.getByRole("heading",{name:"Start with the client brief"}).waitFor();
  assert.deepEqual(errors,[]);
  console.log("Browser integration: create, generate, inspect, block premature approval, reload stored file and evidence, mobile and desktop layout passed.");
  await context.close();
