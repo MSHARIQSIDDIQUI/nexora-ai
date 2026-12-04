@@ -2,7 +2,7 @@ name: UX V2 acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [nexora-ux-v2, nexora-production-rc, nexora-professional-v1, fix-json-import-20261204]
+    branches: [nexora-ux-v2, nexora-production-rc, nexora-professional-v1, fix-json-import-20261204, fix/capability-gap-resolution]
 permissions:
   contents: read
 jobs:
@@ -69,8 +69,8 @@ jobs:
           ]};
           await response.fill(JSON.stringify(gapAssessment));
           await bridge.getByRole('button',{name:'Validate capability assessment'}).click();
-          await bridge.getByLabel('Capability counts').waitFor();
-          assert.match(await bridge.getByLabel('Capability counts').textContent(), /1 supported.*1 partial.*1 missing.*1 unclear/);
+          await bridge.locator('[aria-label="Capability counts"]').waitFor();
+          assert.match(await bridge.locator('[aria-label="Capability counts"]').textContent(), /1 supported.*1 partial.*1 missing.*1 unclear/);
           assert.equal(await bridge.getByRole('button',{name:'Copy execution task'}).isEnabled(),false);
           await bridge.getByRole('checkbox',{name:/I reviewed the evidence/}).check();
           const task=await bridge.getByRole('textbox',{name:'Prepared execution task'}).inputValue();
@@ -83,6 +83,14 @@ jobs:
           await bridge.getByRole('button',{name:'Validate capability assessment'}).click();
           await bridge.getByText('Response belongs to a different assessment request.').waitFor();
           assert.equal(await bridge.getByRole('button',{name:'Copy execution task'}).isEnabled(),false);
+          await response.fill(JSON.stringify(gapAssessment));
+          await bridge.getByRole('button',{name:'Validate capability assessment'}).click();
+          await bridge.getByRole('checkbox',{name:/I reviewed the evidence/}).check();
+          page.once('dialog', dialog=>dialog.accept());
+          await bridge.getByRole('button',{name:'Send brief to native execution coordinator'}).click();
+          await page.waitForURL('**/#orchestrator');
+          assert.equal(await page.evaluate(()=>localStorage.getItem('nexora-shared-brief-v1')), 'Create an inventory spreadsheet.');
+          await page.locator('#orchestrator').getByRole('textbox',{name:'Client brief'}).waitFor();
           await page.goto('http://127.0.0.1:4173/#orchestrator');
           const coordinator=page.locator('#orchestrator');
           await coordinator.getByRole('textbox',{name:'Client brief'}).fill('Synthetic data cleaning test');
