@@ -1,0 +1,21 @@
+import {useState} from "react";
+import {createSnapshot,readResearch,researchCsv} from "./professionalResearch";
+import {download,type Project,type ResearchSnapshot} from "./professionalModel";
+const names={leads:"Business leads",audience:"Audience reports"};
+export function ResearchPanel({project,busy,onSave}:{project:Project|null;busy:boolean;onSave:(rows:ResearchSnapshot[])=>void}){
+ const [kind,K]=useState<ResearchSnapshot["kind"]>("leads"),[rows,R]=useState<Record<string,string>[]>([]),[selected,S]=useState<number[]>([]),[message,M]=useState("");
+ const [loaded,L]=useState(false);
+ function load(k:ResearchSnapshot["kind"]){
+  K(k);S([]);L(false);R([]);
+  try{const data=readResearch(k);R(data.slice(0,k==="leads"?100:500));L(true);M(data.length?data.length+" validated saved records available. Select records to attach.":"No saved records found. Open the appropriate research tool first.")}catch(e){M(String(e))}
+ }
+ function attach(){
+  if(!project||busy)return;
+  try{if((project.research?.length??0)>=10)throw Error("Maximum ten snapshots per project");const snapshot=createSnapshot(kind,selected.map(i=>rows[i]));onSave([...(project.research??[]),snapshot]);S([]);M("Snapshot prepared for project storage.")}
+  catch(e){M(String(e))}
+ }
+ return <section className="pro-card"><h2>Business intelligence</h2><p className="pro-muted">Research sources remain separate. Nothing is collected or sent automatically.</p><div className="pro-actions"><a href="./lead-intelligence/custom-search/" target="_blank" rel="noopener noreferrer">Open business search ↗</a><a href="./lead-intelligence/" target="_blank" rel="noopener noreferrer">Open UK food business search ↗</a><a href="./lead-intelligence/trends/" target="_blank" rel="noopener noreferrer">Open market trends ↗</a><a href="#crm-studio" target="_blank" rel="noopener noreferrer">Open CRM ↗</a></div><p className="pro-muted">CRM is a separate demo workspace; its server storage is not guaranteed across redeployments. Do not enter real client data there. UK food search remains a separate source; this capture panel reads the saved Overture shortlist and imported audience aggregates only.</p>
+ {!project?<p>Create or open a project to attach research.</p>:<><h3>Capture into this project</h3><label>Research source<select value={kind} disabled={busy} onChange={e=>{K(e.target.value as ResearchSnapshot["kind"]);R([]);S([]);L(false);M("")}}><option value="leads">Saved business shortlist</option><option value="audience">Imported audience aggregates</option></select></label><button disabled={busy} onClick={()=>load(kind)}>Read saved research</button><p role="status">{message}</p>{loaded&&rows.length>0&&<><p>Showing {rows.length} records. Select only relevant records.</p><button disabled={busy} onClick={()=>S(rows.map((_,i)=>i))}>Select displayed records</button><button disabled={busy} onClick={()=>S([])}>Clear selection</button><div style={{maxHeight:300,overflow:"auto"}}>{rows.map((r,i)=><label key={i} style={{display:"flex",gap:8,alignItems:"center"}}><input type="checkbox" style={{width:"auto",flex:"none"}} checked={selected.includes(i)} onChange={e=>S(old=>e.target.checked?[...old,i]:old.filter(n=>n!==i))}/><span>{kind==="leads"?r.business+" · "+r.category+" · "+r.websiteStatus:r.platform+" · "+r.account+" · "+r.segment+" · "+r.value+" "+r.unit}</span></label>)}</div><button className="pro-primary" disabled={busy||!selected.length} onClick={attach}>Attach {selected.length} selected records</button></>}
+ <h3>Project research records</h3>{!project.research?.length&&<p>No research snapshots attached.</p>}{project.research?.map(s=><div className="pro-item" key={s.id}><strong>{names[s.kind]} · {s.rows.length} records</strong><p>{s.scope}</p><small>Captured {s.captured}</small><div className="pro-actions"><button onClick={()=>download(researchCsv(s),"nexora-"+s.kind+".csv")}>Export research CSV</button><button disabled={busy} onClick={()=>{if(confirm("Remove this project snapshot? Original research records remain unchanged."))onSave((project.research??[]).filter(r=>r.id!==s.id))}}>Remove snapshot</button></div></div>)}<p className="pro-muted">Research is supporting material only. Attaching a snapshot does not verify its source or mark any client requirement passed.</p></>}
+ </section>
+}
