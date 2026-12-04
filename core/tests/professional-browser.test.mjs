@@ -44,6 +44,23 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Desktop layout overflows");
 
 
+
+ // Seed explicitly synthetic source records to verify project capture, not provider availability.
+ await page.evaluate(()=>{
+  localStorage.setItem("nexora-real-leads-v1",JSON.stringify([{record:{id:"fixture-1",name:"Synthetic studio",category:"design",address:"Fixture address",website:"",phone:"",status:"unknown",release:"fixture",source:"https://docs.overturemaps.org/guides/places/"},websiteReview:"Unchecked",notes:"Test fixture"}]));
+  localStorage.setItem("nexora-social-audience-v1",JSON.stringify([{platform:"Meta",account:"Fixture account",audience:"followers",start_date:"2026-01-01",end_date:"2026-01-31",dimension:"city",segment:"Fixture city",value:"25",unit:"percent"}]));
+ });
+ await page.getByRole("button",{name:"1. Brief"}).click();
+ await page.getByRole("button",{name:"Read saved research"}).click();
+ await page.getByRole("button",{name:"Select displayed records"}).click();
+ await page.getByRole("button",{name:"Attach 1 selected records"}).click();
+ await page.getByText("Business leads · 1 records",{exact:true}).waitFor();
+ await page.getByLabel("Research source").selectOption("audience");
+ await page.getByRole("button",{name:"Read saved research"}).click();
+ await page.getByRole("button",{name:"Select displayed records"}).click();
+ await page.getByRole("button",{name:"Attach 1 selected records"}).click();
+ await page.getByText("Audience reports · 1 records",{exact:true}).waitFor();
+
  // Export a real project backup and restore the file without trusting old approvals.
  await page.getByText("Backup and recovery",{exact:true}).click();
  const [backup]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Download project backup"}).click()]);
@@ -52,6 +69,8 @@ try{
  await page.getByLabel("Restore project backup").setInputFiles(backupPath);
  await page.getByText("Restored as a new project. Review the plan and rerun tests before delivery.",{exact:true}).waitFor({timeout:30000});
  assert.equal(await page.getByRole("button",{name:/Inventory QA fixture/}).count(),2);
+ await page.getByText("Business leads · 1 records",{exact:true}).waitFor();
+ await page.getByText("Audience reports · 1 records",{exact:true}).waitFor();
  await page.getByRole("button",{name:"3. Build"}).click();
  await page.getByRole("button",{name:"Download draft file"}).waitFor();
  assert.equal(await page.getByRole("button",{name:"Generate missing / failed files"}).isEnabled(),false);
