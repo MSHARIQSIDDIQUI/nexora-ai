@@ -15,7 +15,7 @@ from urllib.parse import urlsplit, unquote
 import posixpath
 from html.parser import HTMLParser
 
-KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo"}
+KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo","source"}
 
 def inspect_artifact(kind, parameter, encoded):
     if kind not in KINDS:
@@ -38,7 +38,7 @@ def inspect_artifact(kind, parameter, encoded):
     archive = None
     names = set()
     try:
-        if kind in {"inventory","financial","invoice","website","multipage","docx"}:
+        if kind in {"inventory","financial","invoice","website","multipage","docx","source"}:
             with zipfile.ZipFile(io.BytesIO(data)) as z:
                 entries=z.infolist()
                 if len(entries)>500 or sum(x.file_size for x in entries)>24_000_000:
@@ -47,7 +47,15 @@ def inspect_artifact(kind, parameter, encoded):
                     raise ValueError("Unsafe archive member")
                 names=set(z.namelist())
                 check("Archive integrity",z.testzip() is None,f"{len(entries)} ZIP entries read and CRC checked")
-            if kind=="docx":
+            if kind=="source":
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    from source_bundle import SourceBundle, package_source
+                    files=[{"path":n,"content":z.read(n).decode("utf-8")} for n in z.namelist()]
+                    package_source(SourceBundle(files=files))
+                    check("Source bundle structure",True,f"{len(files)} UTF-8 files validated against source path and size rules")
+                    check("Development instructions",any(n.lower()=="readme.md" for n in names),"README.md is required for custom project delivery")
+                blocked("Custom application execution and security","Run reviewed source in a disposable external environment. Verify dependencies, functional tests and client requirements; source was not executed.")
+            elif kind=="docx":
                 check("Word document structure",{"word/document.xml","[Content_Types].xml"}<=names,"Required document parts checked")
                 doc=Document(io.BytesIO(data))
                 paragraphs=[p.text for p in doc.paragraphs if p.text.strip()]
