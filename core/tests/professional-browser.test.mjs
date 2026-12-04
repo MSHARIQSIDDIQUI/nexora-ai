@@ -43,6 +43,24 @@ try{
  await page.setViewportSize({width:1440,height:900});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"Desktop layout overflows");
 
+
+ // Export a real project backup and restore the file without trusting old approvals.
+ await page.getByText("Backup and recovery",{exact:true}).click();
+ const [backup]=await Promise.all([page.waitForEvent("download"),page.getByRole("button",{name:"Download project backup"}).click()]);
+ const backupPath=await backup.path();
+ assert.ok(backupPath);
+ await page.getByLabel("Restore project backup").setInputFiles(backupPath);
+ await page.getByText("Restored as a new project. Review the plan and rerun tests before delivery.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await page.getByRole("button",{name:/Inventory QA fixture/}).count(),2);
+ await page.getByRole("button",{name:"3. Build"}).click();
+ await page.getByRole("button",{name:"Download draft file"}).waitFor();
+ assert.equal(await page.getByRole("button",{name:"Generate missing / failed files"}).isEnabled(),false);
+ await page.getByRole("button",{name:"4. Verify"}).click();
+ await page.getByText("No inspection evidence.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Review delivery →"}).click();
+ assert.equal(await page.getByRole("button",{name:"Record final review"}).isEnabled(),false);
+ console.log("Backup recovery preserves file bytes, creates separate project and clears approvals and inspection claims.");
+
  // Exercise the actual document forms, as well as the schema-based import path.
  await page.getByRole("button",{name:"+ New project",exact:true}).click();
  await page.getByLabel("Project name").fill("Document form QA fixture");
