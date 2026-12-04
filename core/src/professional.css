@@ -1,0 +1,57 @@
+/* Scoped design system; legacy studios retain their existing styles. */
+.professional{--pro-bg:#0b111b;--pro-panel:#131e2c;--pro-quiet:#182536;--pro-border:#2b3c4e;--pro-text:#f1f5f9;--pro-muted:#a6b4c6;--pro-accent:#79e3c3;--pro-danger:#ffaaa8;display:block;max-width:none;min-height:100vh;margin:0;padding:0;color:var(--pro-text);background:var(--pro-bg);font:15px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:dark}
+.professional *{box-sizing:border-box}
+.professional h1,.professional h2,.professional h3,.professional p{margin:0 0 12px;color:inherit;letter-spacing:normal}
+.professional h1{font-size:clamp(26px,4vw,42px);line-height:1.17;overflow-wrap:anywhere}
+.professional h2{font-size:20px;font-weight:650}
+.professional h3{font-size:15px}
+.professional p{overflow-wrap:anywhere}
+.professional .pro-top{max-width:none;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin:0;padding:18px 26px;border-bottom:1px solid var(--pro-border)}
+.professional .pro-logo{font-size:19px;font-weight:800;letter-spacing:2px;text-decoration:none;color:var(--pro-text)}
+.professional .pro-logo span{color:var(--pro-accent)}
+.professional .pro-tag,.professional .pro-heading small{font-size:11px;letter-spacing:1.6px;font-weight:700;color:var(--pro-muted)}
+.professional a{color:var(--pro-accent);text-decoration:underline;text-underline-offset:3px}
+.professional .pro-layout{display:grid;grid-template-columns:245px minmax(0,1fr);max-width:1500px;margin:auto}
+.professional .pro-sidebar{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:22px 16px;border-right:1px solid var(--pro-border);min-width:0}
+.professional .pro-sidebar small{display:block;color:var(--pro-muted);font-size:12px;margin-top:4px;white-space:normal}
+.professional .pro-sidebar h3{margin:0}
+.professional .pro-sidebar details p{margin:12px 0}
+.professional .pro-main{min-width:0;max-width:1040px;width:100%;padding:28px clamp(16px,3vw,42px)}
+.professional .pro-heading{margin-bottom:20px}
+.professional .pro-heading h1{margin:8px 0}
+.professional .pro-heading p,.professional .pro-muted{color:var(--pro-muted)}
+.professional .pro-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.professional .pro-metrics>div{padding:13px;border:1px solid var(--pro-border);border-radius:12px;background:var(--pro-panel)}
+.professional .pro-metrics small{display:block;font-size:12px;color:var(--pro-muted)}
+.professional .pro-metrics strong{display:block;font-size:19px;margin-top:4px;overflow-wrap:anywhere}
+.professional .pro-steps{display:flex;gap:7px;flex-wrap:wrap;margin:0 0 18px;max-width:none;color:inherit}
+.professional button,.professional input,.professional textarea,.professional select{font:inherit;margin:0;min-width:0;max-width:100%;border:1px solid var(--pro-border);border-radius:8px;color:var(--pro-text);background:var(--pro-quiet)}
+.professional button{cursor:pointer;min-height:44px;padding:10px 14px;font-weight:600;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.professional button:hover:not(:disabled){border-color:var(--pro-accent)}
+.professional button:disabled{opacity:.45;cursor:not-allowed}
+.professional button:focus-visible,.professional input:focus-visible,.professional textarea:focus-visible,.professional select:focus-visible,.professional a:focus-visible,.professional summary:focus-visible{outline:2px solid var(--pro-accent);outline-offset:3px}
+.professional .pro-primary{background:var(--pro-accent);color:#07251e;border-color:var(--pro-accent)}
+.professional .pro-quiet{background:transparent}
+.professional .pro-selected,.professional .pro-active{border-color:var(--pro-accent);background:#1b3b39}
+.professional .pro-project,.professional .pro-selected{text-align:left}
+.professional .pro-card{margin:0 0 16px;padding:clamp(16px,3vw,25px);background:var(--pro-panel);border:1px solid var(--pro-border);border-radius:14px}
+.professional label{display:block;margin:14px 0;color:var(--pro-text);font-weight:600}
+.professional input,.professional textarea,.professional select{display:block;width:100%;margin:7px 0 0;padding:12px;min-height:44px;font-weight:400}
+.professional textarea{resize:vertical;line-height:1.5}
+.professional .pro-card>button,.professional .pro-item>button{margin:5px 8px 5px 0}
+.professional .pro-item{padding:15px 0;border-top:1px solid var(--pro-border);margin:12px 0 0;overflow-wrap:anywhere}
+.professional .pro-item>strong{display:block;margin-bottom:5px}
+.professional .pro-check{margin:10px 0;padding:13px;background:var(--pro-bg);border-radius:9px}
+.professional .pro-check p{color:var(--pro-muted);margin:4px 0}
+.professional .pro-status{font-size:12px;display:inline-block;margin-right:5px;font-weight:750}
+.professional .pro-pass{color:var(--pro-accent)}
+.professional .pro-fail,.professional .pro-error-text{color:var(--pro-danger)}
+.professional .pro-blocked{color:#ffd38d}
+.professional .pro-message{padding:13px 16px;margin-bottom:16px;border:1px solid var(--pro-border);border-left:3px solid var(--pro-accent);border-radius:8px;background:var(--pro-panel);overflow-wrap:anywhere}
+.professional .pro-error{border-left-color:var(--pro-danger);color:var(--pro-danger)}
+.professional .pro-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.professional .pro-actions select{width:auto;margin:0;min-width:110px}
+.professional details{border:1px solid var(--pro-border);border-radius:9px;padding:12px;margin-top:16px}
+.professional summary{cursor:pointer;font-weight:600;color:var(--pro-text);min-height:30px}
+.professional .pro-footer{padding:14px 0;font-size:12px;border:0;max-width:none;color:var(--pro-muted)}
+@media(max-width:760px){.professional .pro-top{padding:14px 16px}.professional .pro-layout{grid-template-columns:minmax(0,1fr)}.professional .pro-sidebar{border:0;border-bottom:1px solid var(--pro-border);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:14px 16px}.professional .pro-sidebar h3,.professional .pro-sidebar details,.professional .pro-sidebar>p{grid-column:1/-1}.professional .pro-main{padding:20px 14px}.professional .pro-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.professional .pro-steps button{flex:1 1 85px}.professional .pro-tag{display:none}}
