@@ -367,3 +367,18 @@ def seo_live(body:SEOLiveInput):
         return {"source":body.url,"retrieval":"direct HTTPS","audit":audit_seo(fetch_page(body.url))}
     except (ValueError,OSError,http.client.HTTPException) as exc:
         raise HTTPException(status_code=422,detail=str(exc)[:300]) from None
+
+
+from artifact_qa import inspect_artifact
+
+class ArtifactInspectionInput(BaseModel):
+    kind: str = Field(max_length=20)
+    parameter: int | str | None = None
+    content_base64: str = Field(min_length=1,max_length=5333336)
+
+@app.post("/v1/artifacts/inspect")
+def inspect_generated_artifact(body: ArtifactInspectionInput):
+    try:
+        return inspect_artifact(body.kind,body.parameter,body.content_base64)
+    except ValueError as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from None
