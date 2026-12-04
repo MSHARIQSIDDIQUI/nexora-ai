@@ -41,3 +41,24 @@ class ExternalArtifactTests(unittest.TestCase):
                 r=inspect(kind,data)
                 self.assertEqual(any(c["status"]=="Fail" for c in r["checks"]),failed)
                 if not failed:self.assertTrue(any(c["status"]=="Blocked" for c in r["checks"]))
+
+    def test_word_document_intelligence(self):
+        d=Document();d.add_heading("Synthetic report",0);d.add_paragraph("TODO: review");d.add_table(rows=1,cols=2);b=io.BytesIO();d.save(b)
+        checks={c["requirement"]:c["status"] for c in inspect("external_docx",b.getvalue())["checks"]}
+        self.assertEqual(checks["Document content inventory"],"Pass")
+        self.assertEqual(checks["Explicit page geometry"],"Pass")
+        self.assertEqual(checks["Potential unfinished text"],"Blocked")
+    def test_pdf_page_rendering(self):
+        import sys
+        if not sys.platform.startswith("linux"): self.skipTest("Linux bounded worker required")
+        from reportlab.pdfgen import canvas
+        b=io.BytesIO();c=canvas.Canvas(b);c.drawString(72,700,"Synthetic test report");c.showPage();c.showPage();c.save()
+        result=inspect("external_pdf",b.getvalue())
+        checks={c["requirement"]:c["status"] for c in result["checks"]}
+        self.assertEqual(checks["PDF parsing and rendering"],"Pass",result)
+        self.assertEqual(checks["Potential visually blank PDF pages"],"Blocked")
+        self.assertEqual(checks["Pages without extractable text"],"Blocked")
+        self.assertEqual(checks["PDF rendering and content"],"Blocked")
+        self.assertNotIn("Fail",checks.values())
+        fake=inspect("external_pdf",b"%PDF-1.4\n%%EOF")
+        self.assertTrue(any(c["requirement"]=="PDF parsing and rendering" and c["status"]=="Fail" for c in fake["checks"]))

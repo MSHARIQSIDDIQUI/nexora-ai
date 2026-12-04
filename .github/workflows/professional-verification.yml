@@ -1,12 +1,12 @@
 name: Professional integration verification
 on:
   push:
-    branches: [nexora-professional-v1, fix/external-deliverables]
+    branches: [nexora-professional-v1, fix/external-deliverables, fix/document-intelligence]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: professional-verification
+  group: professional-verification-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   verify:

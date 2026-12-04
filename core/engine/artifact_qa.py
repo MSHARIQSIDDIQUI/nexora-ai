@@ -69,7 +69,9 @@ def inspect_artifact(kind, parameter, encoded):
                 doc=Document(io.BytesIO(data))
                 paragraphs=[p.text for p in doc.paragraphs if p.text.strip()]
                 check("Readable document content",len(paragraphs)>=3 if kind=="docx" else bool(paragraphs or doc.tables),f"{len(paragraphs)} nonempty paragraphs parsed")
-                blocked("Document content and layout","Review actual document against the brief in a word processor.")
+                from document_checks import word_checks
+                word_checks(data,doc,names,check,blocked)
+                blocked("Document content and layout","Review actual document against the brief in a word processor. Pagination, grammar, factual accuracy and client requirements are not certified.")
             elif kind in {"website","multipage"}:
                 html=[n for n in names if n.lower().endswith(".html")]
                 check("Website entry point","index.html" in names,"HTML files: "+", ".join(sorted(html)[:20]))
@@ -112,7 +114,9 @@ def inspect_artifact(kind, parameter, encoded):
                     w.close()
         elif kind in {"pdf","external_pdf"}:
             check("PDF signature and end marker",data.startswith(b"%PDF-") and b"%%EOF" in data[-2048:],"Header and end marker inspected; not a full PDF parser")
-            blocked("PDF rendering and content","Open every page and review layout and requirements.")
+            blocked("PDF rendering and content","Review every rendered page at full size, compare content against the brief, and verify accessibility and layout. Low-resolution rendering is not a visual quality certification.")
+            from document_checks import pdf_checks
+            pdf_checks(data,check,blocked)
         elif kind in {"external_csv","external_json"}:
             from external_checks import data_checks
             data_checks(kind,data,check,blocked)
