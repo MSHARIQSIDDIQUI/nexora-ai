@@ -151,7 +151,8 @@ try{
  await page.getByRole("button",{name:"Review delivery →"}).click();
  assert.equal(await page.getByRole("button",{name:"Record final review"}).isEnabled(),false);
  await page.getByRole("button",{name:"2. Plan"}).click();
- await page.getByLabel("Replace external-fixture.xlsx",{exact:true}).setInputFiles({name:"corrected.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:externalBytes});
+ const correctedResponse=await context.request.get(base+"/v1/inventory/template?capacity=101");assert.ok(correctedResponse.ok());
+ await page.getByLabel("Replace external-fixture.xlsx",{exact:true}).setInputFiles({name:"corrected.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",buffer:await correctedResponse.body()});
  await page.getByText("Replacement saved.",{exact:false}).waitFor();
  await page.getByRole("button",{name:"4. Verify"}).click();
  await page.getByRole("button",{name:"Download prior Imported Excel workbook",exact:true}).waitFor();

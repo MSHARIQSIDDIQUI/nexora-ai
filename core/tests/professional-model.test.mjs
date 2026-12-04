@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {route,parseJobs,createProject,invalidate,canReview,generate,inspect,reviseJob,repairContext,benchmarkCategories,validateBenchmark,importExternal} from "../src/professionalModel.ts";
+import {route,parseJobs,createProject,invalidate,canReview,generate,inspect,reviseJob,repairContext,benchmarkCategories,validateBenchmark,importExternal,fileRepairContext,compareInspection} from "../src/professionalModel.ts";
 
 test("inventory capacity and other job limits",()=>{
  assert.equal(route({id:"a",kind:"inventory",parameter:100}).url,"/v1/inventory/template?capacity=100");
@@ -101,4 +101,19 @@ test("structured external data imports cannot invoke native generation",async()=
    const next=await importExternal(p,new File([content],name));
    assert.equal(next.jobs[0].kind,kind);assert.throws(()=>route(next.jobs[0]));
  }
+});
+
+test("native file repair converts to imported artifact and resets all evidence",async()=>{
+ const p=createProject("Repair workbook","Fix formulas");const blob=new Blob([new Uint8Array([80,75,3,4,1])]);
+ const inspection={kind:"inventory",sha256:"a".repeat(64),bytes:5,method:"fixture",checks:[{requirement:"Formula check",status:"Fail",actual:"Observed mismatch"}]};
+ p.approved=true;p.reviewed=true;p.jobs=[{id:"a",kind:"inventory",parameter:100,output:{blob,filename:"old.xlsx",created:"now",inspection}},{id:"b",kind:"inventory",parameter:100,output:{blob,filename:"other.xlsx",created:"now",inspection}}];
+ p.requirements=[{id:"r",text:"Calculation",status:"Pass",evidence:"old"}];
+ assert.match(fileRepairContext(p,"a"),/Observed mismatch/);
+ await assert.rejects(importExternal(p,new File([blob],"unchanged.xlsx"),"a"),/byte-identical/);
+ const n=await importExternal(p,new File([new Uint8Array([80,75,3,4,2])],"corrected.xlsx"),"a");
+ assert.equal(n.jobs[0].kind,"external_xlsx");assert.equal(n.jobs[0].id,"a");assert.equal(n.jobs[0].output.inspection,undefined);
+ assert.equal(n.jobs[1].output.blob,blob);assert.equal(n.jobs[1].output.inspection,undefined);assert.equal(n.requirements[0].status,"Pending");assert.equal(canReview(n),false);
+ assert.equal(compareInspection(inspection,undefined),null);
+ const comparison=compareInspection(inspection,{...inspection,sha256:"b".repeat(64),checks:[{requirement:"Formula check",status:"Pass",actual:"fixture"},{requirement:"New check",status:"Blocked",actual:"manual"}]});
+ assert.deepEqual(comparison.rows,[{requirement:"Formula check",before:"Fail",after:"Pass"},{requirement:"New check",before:"Not checked",after:"Blocked"}]);
 });
