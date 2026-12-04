@@ -1,0 +1,34 @@
+name: Real freelance brief outcome trials
+on:
+  push:
+    branches: [audit/real-freelance-trials]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run actual hosted API trials
+        working-directory: core
+        run: |
+          set -eu
+          python -m pip install -r engine/requirements.txt
+          npm install --no-audit --no-fund
+          npm run build
+          export NEXORA_HOST_PASSWORD=$(openssl rand -hex 24)
+          export NEXORA_TEST_HTTP=1
+          (cd engine && python -m uvicorn hosted:app --host 127.0.0.1 --port 8765) &
+          PID=$!
+          trap 'kill "$PID" || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8765/health
+          python tests/real-freelance-trials.py
+          node --experimental-strip-types tests/real-freelance-automation.mjs
