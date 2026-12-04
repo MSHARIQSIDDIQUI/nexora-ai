@@ -191,3 +191,14 @@ test("Navigator validates request identity, copy destination, and saved progress
  const saved=navRestore(JSON.stringify({request:r,guide:g,index:0,observations:{"0":"35 displayed"}}),p);assert.equal(saved.observations["0"],"35 displayed");assert.throws(()=>navRestore(JSON.stringify(saved),{...p,revision:2}),/another revision/);
  assert.equal(p.reviewed,false);
 });
+
+import {restoreRequest,importGuideRecord,troubleContext} from "../src/navigatorModel.ts";
+test("Navigator request recovery is scoped to project and revision",()=>{
+ const p=createProject("Synthetic fixture","Check a workbook");const r=navRequest(p,"Urdu","Fix a problem",navContext(p));
+ assert.equal(restoreRequest(JSON.stringify(r),p).id,r.id);
+ assert.throws(()=>restoreRequest(JSON.stringify(r),{...p,id:"another"}),/another project/);
+ const step={title:"Read cell",why:"Check result",where:"Calc",instructions:["Open cell"],copyText:"",pasteWhere:"",expected:"35",troubleshoot:"Check inputs",verify:"Read value"};
+ const progress={request:r,guide:{requestId:r.id,route:"external",summary:"Verify",gaps:[],prerequisites:[],cost:"Free if installed",steps:[step]},index:0,observations:{"0":"30 displayed"}};
+ const restored=importGuideRecord(JSON.stringify(progress),p);assert.equal(restored.index,0);assert.match(troubleContext(p,restored,"Windows","Observed 30 instead of 35"),/Observed 30 instead of 35/);
+ assert.throws(()=>importGuideRecord(JSON.stringify(progress),{...p,revision:2}),/another revision/);
+});

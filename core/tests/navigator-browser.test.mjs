@@ -19,6 +19,8 @@ try{
  assert.match(prompt,/in Urdu/);
  assert.match(prompt,/opening stock 100/);
  const id=prompt.match(/"requestId":"([^"]+)"/)[1];
+ await page.reload();await page.getByRole("button",{name:/Navigator inventory fixture/}).click();await page.getByRole("button",{name:"AI Navigator",exact:true}).click();
+ assert.equal(await root.getByLabel("Prepared prompt").inputValue(),prompt);assert.equal(await root.getByRole("button",{name:"Copy Navigator prompt"}).isEnabled(),false);
  const step={title:"Enter stock",why:"Verify arithmetic",where:"Inventory workbook",instructions:["Open the workbook","Enter the synthetic transactions"],copyText:"100 + 20 - 85",pasteWhere:"Calculator",expected:"35",troubleshoot:"Check all three inputs",verify:"Read the actual result"};
  const guide={requestId:id,route:"external",summary:"Verify stock in an external spreadsheet",gaps:["Recalculation required"],prerequisites:["Compatible spreadsheet software"],cost:"No additional expenditure",steps:[step,{...step,title:"Return to Nexora",copyText:"",pasteWhere:"",instructions:["Save the reviewed workbook and import it"],verify:"Record actual evidence"}]};
  await root.getByLabel("Paste guide response").fill(JSON.stringify({...guide,requestId:"incorrect"}));
@@ -39,6 +41,7 @@ try{
  await root.getByRole("button",{name:"Previous guide step"}).click();
  assert.equal(await root.getByLabel("My actual observation (not a test pass)").inputValue(),"Synthetic fixture observation: 35");
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"Mobile Navigator overflow");
+ await root.getByText("I am facing a problem",{exact:true}).click();await root.getByLabel("Device and software version (if known)").fill("Windows test fixture");await root.getByLabel("What actually happened?").fill("Expected 35 but saw 30");await root.getByRole("button",{name:"Prepare troubleshooting request"}).click();assert.match(await root.getByLabel("Review and edit context before sharing").inputValue(),/Expected 35 but saw 30/);
  await root.getByRole("button",{name:"Go to verification"}).click();
  await page.getByRole("heading",{name:"Inspect generated files"}).waitFor();
  assert.equal(await page.getByRole("button",{name:"Run supported checks"}).isEnabled(),false);

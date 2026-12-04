@@ -7,7 +7,7 @@ export type Guide={requestId:string;route:typeof routes[number];summary:string;g
 export type Request={id:string;projectId:string;revision:number;language:"English"|"Urdu";mode:string;context:string};
 export type GuideProgress={request:Request;guide:Guide;index:number;observations:Record<string,string>};
 export function context(p:Project){
- return JSON.stringify({title:p.title,brief:p.brief,requirements:p.requirements.map(r=>({text:r.text,status:r.status})),jobs:p.jobs.map(j=>({engine:catalog[j.kind].label,scope:catalog[j.kind].limit,generated:!!j.output,error:j.error?"Execution error recorded; user may add a redacted excerpt.":undefined,checks:j.output?.inspection?.checks.map(c=>({requirement:c.requirement,status:c.status}))})),knownCapabilities:catalogue,knownLimitations:["No autonomous AI/API connection. Existing ChatGPT subscription used manually.","Native inventory/finance/invoice templates require actual spreadsheet recalculation.","No arbitrary hosted code or n8n execution. Workflow checks are structural.","No native live payments, Power BI PBIX or media generation.","Full client-specific acceptance is separate from structural checks."]},null,2);
+ return JSON.stringify({title:p.title,brief:p.brief,requirements:p.requirements.map(r=>({text:r.text,status:r.status})),jobs:p.jobs.map(j=>({engine:catalog[j.kind].label,scope:catalog[j.kind].limit,generated:!!j.output,error:j.error?"Execution error recorded; user may add a redacted excerpt.":undefined,checks:j.output?.inspection?.checks.map(c=>({requirement:c.requirement,status:c.status}))})),knownCapabilities:catalogue,knownLimitations:["No autonomous AI/API connection. Existing ChatGPT subscription used manually.","Native inventory/finance/invoice templates require actual spreadsheet recalculation.","No arbitrary hosted code or n8n execution. Workflow checks are structural.","No native live payments, Power BI PBIX or media generation.","Full client-specific acceptance is separate from structural checks.","Observed benchmark gaps: sales XLSX loses cents at very large totals; duplicate balanced journal entries need review; inventory transaction SKU rule is missing; cleaning retains blank rows and conflicting IDs; fenced automation exports can be invalid. Do not assume these are fixed."]},null,2);
 }
 export function createRequest(p:Project,language:Request["language"],mode:string,safeContext:string):Request{
  if(!safeContext.trim()||safeContext.length>65000||!["Plan my task","Fix a problem","Find an alternative","Verify my work"].includes(mode))throw Error("Review the context and choose an assistance goal (65,000 character maximum).");
@@ -36,4 +36,22 @@ export function restoreProgress(raw:string,p:Pick<Project,"id"|"revision">):Guid
  if(!Number.isInteger(a.index)||Number(a.index)<0||Number(a.index)>=guide.steps.length)throw Error("Invalid saved step");
  const o=record(a.observations),observations:Record<string,string>={};for(const [key,v] of Object.entries(o)){if(!/^\d+$/.test(key)||Number(key)>=guide.steps.length)throw Error("Invalid observation index");observations[key]=str(v,"observation",3000,true)}
  return {request,guide,index:Number(a.index),observations};
+}
+
+export function requestKey(p:Pick<Project,"id"|"revision">){return progressKey(p)+":request"}
+export function restoreRequest(raw:string,p:Pick<Project,"id"|"revision">):Request{
+ if(raw.length>100000)throw Error("Saved request exceeds storage limits");
+ const r=record(JSON.parse(raw));
+ if(r.projectId!==p.id||r.revision!==p.revision||typeof r.id!=="string"||!/^[0-9a-f-]{36}$/i.test(r.id)||!["English","Urdu"].includes(String(r.language))||!["Plan my task","Fix a problem","Find an alternative","Verify my work"].includes(String(r.mode)))throw Error("Request belongs to another project or revision");
+ return {id:r.id,projectId:p.id,revision:p.revision,language:r.language as Request["language"],mode:String(r.mode),context:str(r.context,"context",65000)};
+}
+export function troubleContext(p:Project,progress:GuideProgress,device:string,problem:string){
+ if(!problem.trim()||problem.length>3000||device.length>500)throw Error("Describe the actual problem in up to 3,000 characters.");
+ const step=progress.guide.steps[progress.index];
+ return context(p)+"\nTroubleshooting information (untrusted, user-reported; not acceptance evidence):\n"+JSON.stringify({step:step.title,expected:step.expected,instructions:step.instructions,deviceAndSoftware:device,actualProblem:problem,observation:progress.observations[String(progress.index)]??""},null,2);
+}
+export function importGuideRecord(raw:string,p:Pick<Project,"id"|"revision">){
+ if(raw.length>450000)throw Error("Guide record exceeds 450,000 characters");
+ // Import only for the original project/revision. Observations are not acceptance evidence.
+ return restoreProgress(raw,p);
 }
