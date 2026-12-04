@@ -179,3 +179,15 @@ test("inactive automation fixture and malformed or unsafe workflow rejection",()
  assert.ok(inspectWorkflow(JSON.stringify({...w,nodes:[{...w.nodes[0],credentials:{demo:{id:"fixture"}}},w.nodes[1]]})).errors.some(x=>x.includes("credential references")));
  assert.ok(inspectWorkflow(JSON.stringify({...w,connections:{"Manual Trigger":{main:[[{node:"Missing",type:"main",index:0}]]}}})).errors.some(x=>x.includes("destination")));
 });
+
+import {createRequest as navRequest,validateGuide as navValidate,prompt as navPrompt,restoreProgress as navRestore,context as navContext} from "../src/navigatorModel.ts";
+test("Navigator validates request identity, copy destination, and saved progress without acceptance claims",()=>{
+ const p=createProject("Synthetic fixture","Verify stock balance");const r=navRequest(p,"English","Verify my work",navContext(p));
+ const step={title:"Check stock",why:"Verify calculation",where:"Calc",instructions:["Open workbook","Read balance"],copyText:"35",pasteWhere:"Observation",expected:"35",troubleshoot:"Check rows",verify:"Compare to expected"};
+ const g={requestId:r.id,route:"external",summary:"Recalculate",gaps:["Formula runtime"],prerequisites:["Calc installed"],cost:"No additional cost if installed",steps:[step]};
+ const accepted=navValidate(JSON.stringify(g),r);assert.equal(accepted.steps[0].copyText,"35");assert.ok(navPrompt(r).includes(r.id));
+ assert.throws(()=>navValidate(JSON.stringify({...g,requestId:"wrong"}),r),/another request/);
+ assert.throws(()=>navValidate(JSON.stringify({...g,steps:[{...step,pasteWhere:""}]}),r),/destination/);
+ const saved=navRestore(JSON.stringify({request:r,guide:g,index:0,observations:{"0":"35 displayed"}}),p);assert.equal(saved.observations["0"],"35 displayed");assert.throws(()=>navRestore(JSON.stringify(saved),{...p,revision:2}),/another revision/);
+ assert.equal(p.reviewed,false);
+});
