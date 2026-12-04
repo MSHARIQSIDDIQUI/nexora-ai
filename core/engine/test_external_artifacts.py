@@ -74,3 +74,22 @@ class ExternalArtifactTests(unittest.TestCase):
             checks={c["requirement"]:c["status"] for c in inspect("external_zip",b.getvalue())["checks"]}
             self.assertEqual(checks["Local website links and assets"],"Fail" if broken else "Pass")
             self.assertEqual(checks["Imported website browser behavior"],"Blocked")
+
+    def test_imported_presentation(self):
+        ns='http://schemas.openxmlformats.org/presentationml/2006/main'
+        a='http://schemas.openxmlformats.org/drawingml/2006/main'
+        r='http://schemas.openxmlformats.org/officeDocument/2006/relationships'
+        rel='http://schemas.openxmlformats.org/package/2006/relationships'
+        for broken in (False,True):
+            b=io.BytesIO()
+            with zipfile.ZipFile(b,"w") as z:
+                z.writestr("[Content_Types].xml","<Types/>")
+                z.writestr("ppt/presentation.xml",f'<p:presentation xmlns:p="{ns}" xmlns:r="{r}"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="1000" cy="1000"/></p:presentation>')
+                z.writestr("ppt/_rels/presentation.xml.rels",f'<Relationships xmlns="{rel}"><Relationship Id="rId1" Type="{r}/slide" Target="slides/slide1.xml"/></Relationships>')
+                if not broken:z.writestr("ppt/slides/slide1.xml",f'<p:sld xmlns:p="{ns}" xmlns:a="{a}"><p:cSld><p:spTree><p:sp><p:spPr><a:xfrm><a:off x="900" y="0"/><a:ext cx="200" cy="200"/></a:xfrm></p:spPr><p:txBody><a:p><a:r><a:t>TODO</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>')
+            checks={c["requirement"]:c["status"] for c in inspect("external_pptx",b.getvalue())["checks"]}
+            self.assertEqual(checks["Presentation slide relationships"],"Fail" if broken else "Pass")
+            if not broken:
+                self.assertEqual(checks["Potential unfinished slide text"],"Blocked")
+                self.assertEqual(checks["Potential off-slide objects"],"Blocked")
+                self.assertEqual(checks["Presentation visual and functional review"],"Blocked")

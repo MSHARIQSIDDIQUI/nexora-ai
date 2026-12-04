@@ -4,6 +4,7 @@ import {parseImportedJson} from "./jsonImport.ts";
  * to one project and one revision. No model is called, no arbitrary code is run.
  */
 export const catalog = {
+  external_pptx:{label:"Imported PowerPoint presentation",url:"",ext:"pptx",mime:"presentationml",limit:"Slide structure, text, geometry and relationships inspected; visual rendering and animation require review."},
   external_csv:{label:"Imported CSV dataset",url:"",ext:"csv",mime:"text/csv",limit:"UTF-8 CSV header and record-width checks; source accuracy needs manual review."},
   external_json:{label:"Imported JSON data",url:"",ext:"json",mime:"application/json",limit:"Strict JSON syntax and duplicate-key checks; client schema and accuracy need review."},
   external_xlsx:{label:"Imported Excel workbook",url:"",ext:"xlsx",mime:"spreadsheetml",limit:"Structural, formula reference and cached-error inspection; independent calculation and client acceptance required."},
@@ -26,7 +27,7 @@ export type Kind=keyof typeof catalog;
 export function isExternal(kind:Kind){return kind.startsWith("external_")}
 export function safeExternalName(name:string,ext:string){const safe=name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-160);if(!safe||!safe.toLowerCase().endsWith("."+ext)||safe.startsWith("."))throw Error("Invalid imported filename");return safe;}
 export async function importExternal(p:Project,file:File,replaceId?:string):Promise<Project>{
- const ext=file.name.split(".").pop()?.toLowerCase();if(!ext||!["xlsx","docx","pdf","zip","csv","json"].includes(ext))throw Error("Choose XLSX, DOCX, PDF, ZIP, CSV or JSON");
+ const ext=file.name.split(".").pop()?.toLowerCase();if(!ext||!["xlsx","docx","pdf","zip","csv","json","pptx"].includes(ext))throw Error("Choose XLSX, DOCX, PDF, ZIP, CSV, JSON or PPTX");
  const kind=("external_"+ext) as Kind;if(file.size<1||file.size>4_000_000)throw Error("File must be between 1 byte and 4 MB");
  const old=replaceId?p.jobs.find(j=>j.id===replaceId):undefined;if(replaceId&&(!old||old.kind!==kind||!isExternal(old.kind)))throw Error("Replacement must match the imported file type");
  if(!replaceId&&p.jobs.length>=10)throw Error("Maximum ten files/jobs per revision");

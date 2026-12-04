@@ -24,7 +24,7 @@ export async function restoreBackup(file:Blob):Promise<Project>{
  if(!p||typeof p.title!=="string"||typeof p.brief!=="string"||!Array.isArray(p.jobs)||p.jobs.length>10||!Array.isArray(p.requirements)||p.requirements.length>100)throw Error("Invalid project backup");
  const restored=createProject(p.title,p.brief);
  const ids=new Set<string>();
- const specs:Spec[]=p.jobs.map((j:Job):Spec=>{if(!j||typeof j.id!=="string"||!j.id.trim()||j.id.length>80||ids.has(j.id))throw Error("Invalid backup job ID");ids.add(j.id);if(["external_xlsx","external_docx","external_pdf","external_zip","external_csv","external_json"].includes(j.kind)){if(!j.output)throw Error("Missing imported file");return {id:j.id,kind:j.kind};}return parseJobs(JSON.stringify([{id:j.id,kind:j.kind,parameter:j.parameter,payload:j.payload}]))[0];});
+ const specs:Spec[]=p.jobs.map((j:Job):Spec=>{if(!j||typeof j.id!=="string"||!j.id.trim()||j.id.length>80||ids.has(j.id))throw Error("Invalid backup job ID");ids.add(j.id);if(["external_xlsx","external_docx","external_pdf","external_zip","external_csv","external_json","external_pptx"].includes(j.kind)){if(!j.output)throw Error("Missing imported file");return {id:j.id,kind:j.kind};}return parseJobs(JSON.stringify([{id:j.id,kind:j.kind,parameter:j.parameter,payload:j.payload}]))[0];});
  const jobs:Job[]=[];
  for(let i=0;i<specs.length;i++){
   const spec=specs[i],old=p.jobs[i].output;
@@ -32,7 +32,7 @@ export async function restoreBackup(file:Blob):Promise<Project>{
   const bytes=decode(old.content);
   if(await hash(bytes)!==old.sha256)throw Error("Backup file checksum mismatch: "+spec.id);
   const c=catalog[spec.kind],blob=new Blob([new Uint8Array(bytes).buffer]);
-  if(["xlsx","docx","zip"].includes(c.ext)&&Array.from(bytes.subarray(0,4)).join(",")!=="80,75,3,4")throw Error("Invalid restored archive");
+  if(["xlsx","docx","zip","pptx"].includes(c.ext)&&Array.from(bytes.subarray(0,4)).join(",")!=="80,75,3,4")throw Error("Invalid restored archive");
   if(c.ext==="pdf"&&await blob.slice(0,5).text()!=="%PDF-")throw Error("Invalid restored PDF");
   if(c.ext==="json"&&!isExternal(spec.kind))JSON.parse(await blob.text());
   if(isExternal(spec.kind)&&["csv","json"].includes(c.ext))new TextDecoder("utf-8",{fatal:true}).decode(bytes);

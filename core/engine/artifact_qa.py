@@ -16,7 +16,7 @@ from urllib.parse import urlsplit, unquote
 import posixpath
 from html.parser import HTMLParser
 
-KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo","source","external_xlsx","external_docx","external_pdf","external_zip","external_csv","external_json"}
+KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo","source","external_xlsx","external_docx","external_pdf","external_zip","external_csv","external_json","external_pptx"}
 
 def inspect_artifact(kind, parameter, encoded):
     if kind not in KINDS:
@@ -39,7 +39,7 @@ def inspect_artifact(kind, parameter, encoded):
     archive = None
     names = set()
     try:
-        if kind in {"inventory","financial","invoice","website","multipage","docx","source","external_xlsx","external_docx","external_zip"}:
+        if kind in {"inventory","financial","invoice","website","multipage","docx","source","external_xlsx","external_docx","external_zip","external_pptx"}:
             with zipfile.ZipFile(io.BytesIO(data)) as z:
                 entries=z.infolist()
                 if len(entries)>500 or sum(x.file_size for x in entries)>24_000_000:
@@ -54,7 +54,10 @@ def inspect_artifact(kind, parameter, encoded):
                 if kind in {"inventory","financial","invoice","docx","external_xlsx","external_docx"} and any("vbaproject" in n.lower() or n.lower().startswith(("xl/embeddings/","word/embeddings/","xl/activex/","word/activex/")) for n in names):
                     raise ValueError("Unexpected active or embedded Office content")
                 check("Archive integrity",z.testzip() is None,f"{len(entries)} ZIP entries read and CRC checked")
-            if kind=="external_zip":
+            if kind=="external_pptx":
+                from presentation_checks import inspect_presentation
+                inspect_presentation(data,names,check,blocked)
+            elif kind=="external_zip":
                 if "index.html" in names:
                     html=sorted(n for n in names if n.lower().endswith((".html",".htm")))
                     _website_checks(data,names,html,check,blocked)
