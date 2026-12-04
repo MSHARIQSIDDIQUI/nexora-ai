@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {route,parseJobs,createProject,invalidate,canReview,generate,inspect} from "../src/professionalModel.ts";
+
+test("inventory capacity and other job limits",()=>{
+ assert.equal(route({id:"a",kind:"inventory",parameter:100}).url,"/v1/inventory/template?capacity=100");
+ for(const parameter of [0,501,1.5,"100",undefined])assert.throws(()=>route({id:"a",kind:"inventory",parameter}));
+ assert.throws(()=>route({id:"a",kind:"financial",parameter:2101}));
+ assert.throws(()=>route({id:"a",kind:"invoice",parameter:"XYZ"}));
+ assert.throws(()=>route({id:"a",kind:"toString",payload:{}}));
+ assert.equal(route({id:"a",kind:"seo",payload:{html:"<h1>Example</h1>"}}).init.method,"POST");
+});
+test("execution plan import rejects invalid jobs and duplicate ids",()=>{
+ const a='[{"id":"a","kind":"inventory","parameter":100}]';
+ assert.equal(parseJobs(a).length,1);
+ assert.equal(parseJobs("\x60\x60\x60json\n"+a+"\n\x60\x60\x60")[0].parameter,100);
+ assert.deepEqual(parseJobs("[]"),[]);
+ assert.throws(()=>parseJobs('[{"requirement":"test","expected":"result"}]'));
+ assert.throws(()=>parseJobs('[{"id":"a","kind":"inventory","parameter":100},{"id":"a","kind":"inventory","parameter":100}]'));
+});
+test("review requires actual output, evidence for blocked checks, and acceptance evidence",()=>{
+ const p=createProject("Inventory","Build a workbook");
+ assert.equal(canReview(p),false);
+ p.approved=true;
+ p.requirements=[{id:"r",text:"Capacity",status:"Pass",evidence:"Observed 100 rows"}];
+ p.jobs=[{id:"j",kind:"inventory",parameter:100,output:{blob:new Blob(["file"]),filename:"x.xlsx",created:"now",inspection:{kind:"inventory",bytes:4,sha256:"0".repeat(64),method:"test fixture",checks:[{requirement:"Excel calculation",status:"Blocked",actual:"External check required"}]}}}];
+ assert.equal(canReview(p),false);
+ p.jobs[0].output.blockedEvidence={"0":"Observed result in Excel"};
+ assert.equal(canReview(p),true);
+ p.jobs[0].output.inspection.checks[0].status="Fail";
+ assert.equal(canReview(p),false);
+ p.jobs[0].output.inspection.checks[0].status="Pass";
+ assert.equal(canReview(p),true);
+ const next=invalidate(p);
+ assert.equal(next.revision,2);assert.equal(next.approved,false);assert.equal(next.jobs[0].output,undefined);assert.equal(next.requirements[0].evidence,"");assert.equal(canReview(next),false);
+});
+test("generation rejects fake ZIP and inspection rejects mismatched hash",async()=>{
+ const original=globalThis.fetch;
+ try{
+  globalThis.fetch=async()=>new Response("not a spreadsheet",{headers:{"content-type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}});
+  await assert.rejects(generate({id:"a",kind:"inventory",parameter:100}),/Invalid ZIP/);
+  const blob=new Blob(["test"]);
+  globalThis.fetch=async()=>Response.json({kind:"seo",sha256:"0".repeat(64),bytes:4,method:"fixture",checks:[{requirement:"structure",status:"Pass",actual:"fixture"}]});
+  await assert.rejects(inspect({id:"a",kind:"seo",payload:{html:"a"}},{blob,filename:"audit.json",created:"now"}),/does not match/);
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await blob.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("");
+  globalThis.fetch=async()=>Response.json({kind:"seo",sha256:hash,bytes:4,method:"fixture",checks:[{requirement:"structure",status:"Pass",actual:"fixture"}]});
+  assert.equal((await inspect({id:"a",kind:"seo",payload:{html:"a"}},{blob,filename:"audit.json",created:"now"})).sha256,hash);
+ }finally{globalThis.fetch=original}
+});
