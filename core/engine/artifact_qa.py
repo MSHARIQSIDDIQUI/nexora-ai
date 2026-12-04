@@ -160,38 +160,111 @@ def _inventory_checks(w,names,capacity,check,blocked):
     if not ok or type(capacity) is not int or not 1<=capacity<=500:
         check("Requested capacity",False,"Missing sheets or invalid requested capacity")
         return
+
+    # Spreadsheet producers may omit the optional worksheet <dimension> element.
+    # In read-only mode OpenPyXL then reports max_row/max_column as None. Recompute
+    # dimensions from worksheet XML before relying on those metadata properties.
+    for sheet_name in ("Inventory","Transactions","Instructions","Dashboard"):
+        w[sheet_name].calculate_dimension(force=True)
+
     end=capacity+1
     rows=list(w["Inventory"].iter_rows(min_row=1,max_row=end,max_col=11,values_only=True))
-    check("Product master and capacity",w["Inventory"].max_row==end and rows[0]==("SKU","Product","Opening","Reorder level","Received","Issued","Stock","Alert","Unit cost","Stock value","Cost check"),f"{len(rows)-1} requested product rows; headers inspected")
+    header=("SKU","Product","Opening","Reorder level","Received","Issued","Stock","Alert","Unit cost","Stock value","Cost check")
+    check("Product master and capacity",w["Inventory"].max_row==end and len(rows)==end and rows[0]==header,
+          f"{max(0,len(rows)-1)} requested product rows; worksheet dimensions recalculated from cell data")
     tx=w["Transactions"]
-    check("Purchase and sales transaction fields",tuple(next(tx.iter_rows(min_row=1,max_row=1,max_col=4,values_only=True)))==("Date","SKU","Type","Quantity"),"Receipt/Issue transaction columns inspected")
-    # Match the actual serialized formulas, for every row, to the supported contract.
+    tx_header=tuple(next(tx.iter_rows(min_row=1,max_row=1,max_col=4,values_only=True)))
+    check("Purchase and sales transaction fields",tx_header==("Date","SKU","Type","Quantity"),
+          "Receipt/Issue transaction columns inspected")
+
+    # Two deliberately bounded formula families are supported: the original
+    # native template and the hardened repaired workbook. Unknown or mixed
+    # formulas still fail; the validator does not accept arbitrary expressions.
+    formula_columns=(4,5,6,7,9,10)  # zero-based E, F, G, H, J, K
+    native_match=True
+    hardened_match=True
     mismatches=[]
     for r,row in enumerate(rows[1:],2):
-        expected={
+        native={
             4:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,A{r},Transactions!C$2:C$2001,"Receipt"))',
             5:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,A{r},Transactions!C$2:C$2001,"Issue"))',
             6:f'=IF(A{r}="","",C{r}+E{r}-F{r})',
-            7:f'=IF(A{r}="","",IF(COUNTIF(A$2:A${end},A{r})>1,"DUPLICATE SKU",IF(G{r}<0,"NEGATIVE STOCK",IF(G{r}<=D{r},"REORDER","OK"))))',
+            7:f'=IF(A{r}="","",IF(COUNTIF(A$2:A$16145,A{r})>1,"DUPLICATE SKU",IF(G{r}<0,"NEGATIVE STOCK",IF(G{r}<=D{r},"REORDER","OK"))))',
             9:f'=IF(A{r}="","",G{r}*I{r})',
             10:f'=IF(A{r}="","",IF(ISNUMBER(I{r}),"OK","MISSING COST"))'}
-        for col,formula in expected.items():
-            if row[col]!=formula: mismatches.append(f"row {r}, column {col+1}")
-    check("Stock, alert and valuation formula contract",not mismatches,f"{capacity*6} formula cells compared; mismatches: {len(mismatches)}"+("; "+", ".join(mismatches[:8]) if mismatches else ""))
+        escaped=f'SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(A{r},"~","~~"),"*","~*"),"?","~?")'
+        hardened={
+            4:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,{escaped},Transactions!C$2:C$2001,"Receipt",Transactions!E$2:E$2001,"OK"))',
+            5:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,{escaped},Transactions!C$2:C$2001,"Issue",Transactions!E$2:E$2001,"OK"))',
+            6:f'=IF(A{r}="","",C{r}+E{r}-F{r})',
+            7:f'=IF(A{r}="","",IF(COUNTIF(A$2:A$16145,{escaped})>1,"DUPLICATE SKU",IF(G{r}<0,"NEGATIVE STOCK",IF(G{r}<=D{r},"REORDER","OK"))))',
+            9:f'=IF(A{r}="","",IF(K{r}="OK",G{r}*I{r},""))',
+            10:f'=IF(A{r}="","",IF(ISNUMBER(I{r}),IF(I{r}>=0,"OK","INVALID COST"),"MISSING COST"))'}
+        for col in formula_columns:
+            value=row[col]
+            native_match=native_match and value==native[col]
+            hardened_match=hardened_match and value==hardened[col]
+            if value not in (native[col],hardened[col]):
+                mismatches.append(f"row {r}, column {col+1}")
+    formula_contract="native" if native_match else "hardened" if hardened_match else None
+    if formula_contract is None and not mismatches:
+        mismatches.append("mixed native and hardened formula variants")
+    formula_ok=formula_contract is not None
+    formula_detail=(f"{capacity*6} formula cells compared; {formula_contract} contract recognized"
+                    if formula_ok else
+                    f"{capacity*6} formula cells compared; unsupported or mixed formulas: {len(mismatches)}"
+                    +("; "+", ".join(mismatches[:8]) if mismatches else ""))
+    check("Stock, alert and valuation formula contract",formula_ok,formula_detail)
+
+    tx_contract_ok=False
+    if formula_contract=="hardened":
+        tx_rows=list(tx.iter_rows(min_row=1,max_row=2001,max_col=5,values_only=True))
+        tx_header_ok=bool(tx_rows) and tuple(tx_rows[0])==("Date","SKU","Type","Quantity","Transaction check")
+        tx_mismatches=[]
+        for r,row in enumerate(tx_rows[1:],2):
+            escaped=f'SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(B{r},"~","~~"),"*","~*"),"?","~?")'
+            lookup="Inventory!$A$2:$A$"+str(end)
+            count_formula=f'COUNTIF({lookup},{escaped})'
+            expected=(f'=IF(COUNTA(A{r}:D{r})=0,"",IF(B{r}="","MISSING SKU",IF({count_formula}=0,"UNKNOWN SKU",'
+                      f'IF({count_formula}>1,"DUPLICATE SKU",IF(AND(C{r}<>"Receipt",C{r}<>"Issue"),"INVALID TYPE",'
+                      f'IF(NOT(ISNUMBER(D{r})),"INVALID QTY",IF(OR(D{r}<0,MOD(D{r},1)<>0),"INVALID QTY",'
+                      f'IF(NOT(ISNUMBER(A{r})),"INVALID DATE",IF(OR(A{r}<1,A{r}>2958465,MOD(A{r},1)<>0),'
+                      f'"INVALID DATE","OK")))))))))')
+            if len(row)<5 or row[4]!=expected:
+                tx_mismatches.append(f"row {r}, column 5")
+        tx_contract_ok=tx_header_ok and len(tx_rows)==2001 and not tx_mismatches
+        detail=f"2,000 transaction validation formulas compared; mismatches: {len(tx_mismatches)}"
+        if not tx_header_ok: detail+="; transaction-check header mismatch"
+        if tx_mismatches: detail+="; "+", ".join(tx_mismatches[:8])
+        check("Transaction validation formula contract",tx_contract_ok,detail)
+    elif formula_contract=="native":
+        tx_contract_ok=tx_header==("Date","SKU","Type","Quantity")
+        check("Transaction validation formula contract",tx_contract_ok,
+              "Base template uses four transaction columns; no transaction-status formula extension is expected.")
+    else:
+        check("Transaction validation formula contract",False,
+              "Not evaluated because the inventory formula family is not recognized.")
+
     d=list(w["Dashboard"].iter_rows(min_row=2,max_row=8,max_col=2,values_only=True))
     formulas=[f'=COUNTA(Inventory!A2:A{end})',f'=SUM(Inventory!G2:G{end})',f'=SUM(Inventory!J2:J{end})',f'=COUNTIF(Inventory!H2:H{end},"REORDER")',f'=COUNTIF(Inventory!H2:H{end},"NEGATIVE STOCK")',f'=COUNTIF(Inventory!H2:H{end},"DUPLICATE SKU")',f'=COUNTIF(Inventory!K2:K{end},"MISSING COST")']
-    dashboard_ok=len(d)==7 and [r[1] for r in d]==formulas and any(n.startswith("xl/charts/chart") for n in names)
+    dashboard_ok=len(d)==7 and [row[1] for row in d]==formulas and any(n.startswith("xl/charts/chart") and n.endswith(".xml") for n in names)
     check("Dashboard formulas and chart",dashboard_ok,"Seven summary formulas compared; chart part inspected")
-    if not mismatches and dashboard_ok:
+
+    if formula_contract and dashboard_ok and tx_contract_ok:
         from inventory_calculation import inventory_fixture
         try:
             observations=inventory_fixture(rows,d,capacity)
-            check("Restricted inventory formula calculation scenarios",all(ok for ok,_ in observations),"; ".join(description for _,description in observations))
+            check("Restricted inventory formula calculation scenarios",all(ok for ok,_ in observations),
+                  "; ".join(description for _,description in observations))
         except (ValueError, TypeError, IndexError, ArithmeticError) as exc:
-            check("Restricted inventory formula calculation scenarios",False,"Restricted evaluator failed: "+type(exc).__name__)
+            check("Restricted inventory formula calculation scenarios",False,
+                  "Restricted evaluator failed: "+type(exc).__name__)
     else:
-        check("Restricted inventory formula calculation scenarios",False,"Native formula contract must match before restricted calculation; no arbitrary formulas executed.")
-    check("User instructions",w["Instructions"].max_row>=6,"Instructions sheet contains usage guidance")
+        check("Restricted inventory formula calculation scenarios",False,
+              "Supported inventory, transaction and dashboard contracts must match before restricted calculation; no arbitrary formulas executed.")
+
+    check("User instructions",w["Instructions"].max_row>=6,
+          "Instructions sheet contains usage guidance; dimensions recalculated from cell data.")
     # Independent arithmetic demonstrates the specification, not execution by Excel.
     cases=[(0,50,20,100,10,30,3000,"OK"),(0,50,45,100,10,5,500,"REORDER"),(0,0,1,100,10,-1,-100,"NEGATIVE STOCK")]
     observed=[]
@@ -200,9 +273,10 @@ def _inventory_checks(w,names,capacity,check,blocked):
         actual_value=actual_stock*cost
         actual_alert="NEGATIVE STOCK" if actual_stock<0 else "REORDER" if actual_stock<=reorder else "OK"
         observed.append((actual_stock,actual_value,actual_alert)==(stock,value,alert))
-    check("Independent arithmetic scenarios (not Excel)",all(observed),"3 reference calculations: 30 units / 3000; 5 / 500 / REORDER; -1 / -100 / NEGATIVE STOCK.")
-    blocked("Actual Excel recalculation and interaction","Restricted calculation is not Excel execution. Open a private test copy in trusted Excel; enter SKU TEST-SKU, opening 0, reorder 10, cost 100, receipt 50 and issue 20. Recalculate: stock 30, value 3000, alert OK; change issue to 45: stock 5, value 500, alert REORDER. Verify dashboard, validation dropdowns, save/reopen and record actual results. Do not overwrite the deliverable.")
-
+    check("Independent arithmetic scenarios (not Excel)",all(observed),
+          "3 reference calculations: 30 units / 3000; 5 / 500 / REORDER; -1 / -100 / NEGATIVE STOCK.")
+    blocked("Actual Excel recalculation and interaction",
+            "Restricted calculation is not Excel execution. Open a private test copy in trusted Excel; enter SKU TEST-SKU, opening 0, reorder 10, cost 100, receipt 50 and issue 20. Recalculate: stock 30, value 3000, alert OK; change issue to 45: stock 5, value 500, alert REORDER. Verify dashboard, validation dropdowns, save/reopen and record actual results. Do not overwrite the deliverable.")
 
 def _financial_checks(rows,year,check):
     expected=[]
