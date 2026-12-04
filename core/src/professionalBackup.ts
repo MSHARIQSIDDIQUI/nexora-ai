@@ -1,4 +1,4 @@
-import {catalog,createProject,parseJobs,type Project,type Job,type Requirement} from "./professionalModel";
+import {catalog,createProject,parseJobs,validateBenchmark,type Project,type Job,type Requirement} from "./professionalModel";
 
 import {restoreResearch} from "./professionalResearch";
 const LIMIT=65_000_000;
@@ -41,5 +41,5 @@ export async function restoreBackup(file:Blob):Promise<Project>{
   return {id:crypto.randomUUID(),text:r.text,status:"Pending",evidence:""};
  });
  // Imported files are untrusted. Preserve bytes but never import approval or test claims.
- return {...restored,jobs,requirements,research:restoreResearch(p.research),approved:false,reviewed:false};
+ return {...restored,jobs,requirements,research:restoreResearch(p.research),benchmark:p.benchmark===undefined?undefined:validateBenchmark(p.benchmark),approved:false,reviewed:false};
 }
