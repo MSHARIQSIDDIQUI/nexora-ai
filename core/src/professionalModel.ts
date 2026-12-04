@@ -1,10 +1,12 @@
-import {parseImportedJson} from "./jsonImport";
+import {parseImportedJson} from "./jsonImport.ts";
 /**
  * Professional project workflow. Files, evidence and job definitions are scoped
  * to one project and one revision. No model is called, no arbitrary code is run.
  */
 export const catalog = {
-  external_xlsx:{label:"Imported Excel workbook",url:"",ext:"xlsx",mime:"spreadsheetml",limit:"Structural inspection only; independent calculation and client acceptance required."},
+  external_csv:{label:"Imported CSV dataset",url:"",ext:"csv",mime:"text/csv",limit:"UTF-8 CSV header and record-width checks; source accuracy needs manual review."},
+  external_json:{label:"Imported JSON data",url:"",ext:"json",mime:"application/json",limit:"Strict JSON syntax and duplicate-key checks; client schema and accuracy need review."},
+  external_xlsx:{label:"Imported Excel workbook",url:"",ext:"xlsx",mime:"spreadsheetml",limit:"Structural, formula reference and cached-error inspection; independent calculation and client acceptance required."},
   external_docx:{label:"Imported Word document",url:"",ext:"docx",mime:"wordprocessingml",limit:"Structural inspection; content and layout require human review."},
   external_pdf:{label:"Imported PDF",url:"",ext:"pdf",mime:"application/pdf",limit:"Header/end marker check; page rendering and content require human review."},
   external_zip:{label:"Imported ZIP archive",url:"",ext:"zip",mime:"application/zip",limit:"Bounded archive inspection; never extracts or executes source code."},
@@ -24,11 +26,11 @@ export type Kind=keyof typeof catalog;
 export function isExternal(kind:Kind){return kind.startsWith("external_")}
 export function safeExternalName(name:string,ext:string){const safe=name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-160);if(!safe||!safe.toLowerCase().endsWith("."+ext)||safe.startsWith("."))throw Error("Invalid imported filename");return safe;}
 export async function importExternal(p:Project,file:File,replaceId?:string):Promise<Project>{
- const ext=file.name.split(".").pop()?.toLowerCase();if(!ext||!["xlsx","docx","pdf","zip"].includes(ext))throw Error("Choose XLSX, DOCX, PDF or ZIP");
+ const ext=file.name.split(".").pop()?.toLowerCase();if(!ext||!["xlsx","docx","pdf","zip","csv","json"].includes(ext))throw Error("Choose XLSX, DOCX, PDF, ZIP, CSV or JSON");
  const kind=("external_"+ext) as Kind;if(file.size<1||file.size>4_000_000)throw Error("File must be between 1 byte and 4 MB");
  const old=replaceId?p.jobs.find(j=>j.id===replaceId):undefined;if(replaceId&&(!old||old.kind!==kind||!isExternal(old.kind)))throw Error("Replacement must match the imported file type");
  if(!replaceId&&p.jobs.length>=10)throw Error("Maximum ten files/jobs per revision");
- const bytes=new Uint8Array(await file.arrayBuffer());if(ext==="pdf"?new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-":bytes.slice(0,4).join(",")!=="80,75,3,4")throw Error("File signature does not match its extension");
+ const bytes=new Uint8Array(await file.arrayBuffer());if(ext==="csv"||ext==="json"){new TextDecoder("utf-8",{fatal:true}).decode(bytes);}else if(ext==="pdf"?new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-":bytes.slice(0,4).join(",")!=="80,75,3,4")throw Error("File signature does not match its extension");
  const job:Job={id:old?.id??crypto.randomUUID(),kind,output:{blob:new Blob([bytes.buffer]),filename:safeExternalName(file.name,ext),created:new Date().toISOString()}};
  return {...p,revision:p.revision+1,approved:false,reviewed:false,jobs:replaceId?p.jobs.map(j=>j.id===replaceId?job:j):[...p.jobs,job],requirements:p.requirements.map(r=>({...r,status:"Pending",evidence:""}))};
 }

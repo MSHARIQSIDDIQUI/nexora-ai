@@ -16,7 +16,7 @@ from urllib.parse import urlsplit, unquote
 import posixpath
 from html.parser import HTMLParser
 
-KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo","source","external_xlsx","external_docx","external_pdf","external_zip"}
+KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo","source","external_xlsx","external_docx","external_pdf","external_zip","external_csv","external_json"}
 
 def inspect_artifact(kind, parameter, encoded):
     if kind not in KINDS:
@@ -85,6 +85,8 @@ def inspect_artifact(kind, parameter, encoded):
                     check("Workbook opens",True,"Sheets: "+", ".join(w.sheetnames))
                     if kind=="external_xlsx":
                         check("Workbook contains worksheets",bool(w.sheetnames),f"{len(w.sheetnames)} worksheets parsed; not a native template contract")
+                        from external_checks import workbook_checks
+                        workbook_checks(data,names,check,blocked)
                         blocked("Workbook calculation and client functionality","Open in a trusted spreadsheet environment; verify formulas, recalculation, external links, input validation and client requirements. No formulas executed.")
                     elif kind=="inventory":
                         _inventory_checks(w,names,parameter,check,blocked)
@@ -111,6 +113,9 @@ def inspect_artifact(kind, parameter, encoded):
         elif kind in {"pdf","external_pdf"}:
             check("PDF signature and end marker",data.startswith(b"%PDF-") and b"%%EOF" in data[-2048:],"Header and end marker inspected; not a full PDF parser")
             blocked("PDF rendering and content","Open every page and review layout and requirements.")
+        elif kind in {"external_csv","external_json"}:
+            from external_checks import data_checks
+            data_checks(kind,data,check,blocked)
         elif kind=="sql":
             source=data.decode("utf-8")
             check("SQL schema text",bool(re.search(r"\bCREATE\s+TABLE\b",source,re.I)),"CREATE TABLE statement presence checked")

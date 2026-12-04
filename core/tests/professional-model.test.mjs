@@ -94,3 +94,11 @@ test("external import and replacement invalidate review; no engine invocation",a
  await assert.rejects(importExternal(a,new File(["fake"],"bad.xlsx")),/signature/);
  await assert.rejects(importExternal(a,new File(["%PDF-1.4"],"other.pdf"),a.jobs[0].id),/match/);
 });
+
+test("structured external data imports cannot invoke native generation",async()=>{
+ const p=createProject("Data","Inspect synthetic records");
+ for(const [name,content,kind] of [["data.csv","id,name\\n1,A","external_csv"],["data.json",'{"id":1}',"external_json"]]){
+   const next=await importExternal(p,new File([content],name));
+   assert.equal(next.jobs[0].kind,kind);assert.throws(()=>route(next.jobs[0]));
+ }
+});
