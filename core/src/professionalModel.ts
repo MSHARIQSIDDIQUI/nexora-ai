@@ -21,7 +21,8 @@ export type Inspection={kind:Kind;sha256:string;bytes:number;checks:Check[];meth
 export type Output={blob:Blob;filename:string;created:string;inspection?:Inspection;blockedEvidence?:Record<string,string>};
 export type Job=Spec&{output?:Output;error?:string};
 export type Requirement={id:string;text:string;evidence:string;status:"Pending"|"Pass"|"Fail"|"Blocked"};
-export type Project={id:string;title:string;brief:string;revision:number;version:number;updated:string;approved:boolean;jobs:Job[];requirements:Requirement[];reviewed:boolean};
+export type ResearchSnapshot={id:string;kind:"leads"|"audience";captured:string;rows:Record<string,string>[];scope:string};
+export type Project={id:string;title:string;brief:string;revision:number;version:number;updated:string;approved:boolean;jobs:Job[];requirements:Requirement[];reviewed:boolean;research?:ResearchSnapshot[]};
 export function createProject(title:string,brief:string):Project{
  if(!title.trim()||title.length>200||!brief.trim()||brief.length>30000)throw Error("Enter a project title and brief (maximum 30,000 characters).");
  return {id:crypto.randomUUID(),title:title.trim(),brief:brief.trim(),revision:1,version:0,updated:new Date().toISOString(),approved:false,jobs:[],requirements:[],reviewed:false};
@@ -89,4 +90,4 @@ export async function inspect(spec:Spec,out:Output):Promise<Inspection>{
  return x;
 }
 export function download(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-export function report(p:Project){return {format:"nexora-professional-review-v1",title:p.title,brief:p.brief,projectId:p.id,revision:p.revision,reviewed:p.reviewed,requirements:p.requirements,jobs:p.jobs.map(j=>({id:j.id,kind:j.kind,filename:j.output?.filename,inspection:j.output?.inspection,blockedEvidence:j.output?.blockedEvidence,error:j.error})),note:"Recorded review is not independent certification. No automatic client delivery."}}
+export function report(p:Project){return {format:"nexora-professional-review-v1",title:p.title,brief:p.brief,projectId:p.id,revision:p.revision,reviewed:p.reviewed,research:p.research?.map(s=>({id:s.id,kind:s.kind,captured:s.captured,rows:s.rows.length,scope:s.scope})),requirements:p.requirements,jobs:p.jobs.map(j=>({id:j.id,kind:j.kind,filename:j.output?.filename,inspection:j.output?.inspection,blockedEvidence:j.output?.blockedEvidence,error:j.error})),note:"Recorded review is not independent certification. No automatic client delivery."}}
