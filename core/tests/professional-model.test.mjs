@@ -171,3 +171,11 @@ test("commerce stock, stale quote, promotions and one-time void",()=>{
  const done=commercePlace(s,key,quote,"success");assert.equal(done.items[0].stock,3);assert.deepEqual(done.cart,{});
  const restored=commerceVoid(done,done.orders[0].id);assert.equal(restored.items[0].stock,5);assert.throws(()=>commerceVoid(restored,done.orders[0].id),/once/);
 });
+
+import {template as automationTemplate,inspectWorkflow} from "../src/automationModel.ts";
+test("inactive automation fixture and malformed or unsafe workflow rejection",()=>{
+ const w=automationTemplate("Lead intake");const a=inspectWorkflow(JSON.stringify(w));assert.equal(a.nodes,2);assert.equal(a.edges.length,1);assert.deepEqual(a.errors,[]);
+ assert.ok(inspectWorkflow(JSON.stringify({...w,active:true})).errors.some(x=>x.includes("active:false")));
+ assert.ok(inspectWorkflow(JSON.stringify({...w,nodes:[{...w.nodes[0],credentials:{demo:{id:"fixture"}}},w.nodes[1]]})).errors.some(x=>x.includes("credential references")));
+ assert.ok(inspectWorkflow(JSON.stringify({...w,connections:{"Manual Trigger":{main:[[{node:"Missing",type:"main",index:0}]]}}})).errors.some(x=>x.includes("destination")));
+});

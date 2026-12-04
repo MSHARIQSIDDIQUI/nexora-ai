@@ -6,6 +6,7 @@ export const capabilities = [
   ["Data cleaning","CSV cleaning and descriptive statistics","csv,data,cleaning,analytics"],
   ["CRM Studio","Local demo customer and opportunity management","crm,customer,pipeline"],
   ["Commerce Studio","Flexible local product/variant catalogue, stock-aware simulated checkout, fixed/percentage promotion, tax and shipping estimates, order history and void/restock; no live payments or storefront","ecommerce,e-commerce,checkout,cart"],
+  ["Automation Studio","Inactive n8n workflow JSON preparation, structural node/connection inspection, credential-reference checks and synthetic manual-trigger fixtures; runtime verification and activation external","n8n,automation,workflow"],
   ["Document tools","Word and PDF generation; imported DOCX structure and page geometry, PDF bounded page rendering and text extraction; visual and factual review required","report,proposal,document,pdf,word"],
   ["SQL Studio","Validated SQLite schema generation","sql,database,schema"],
   ["Acceptance Tests","Exact generated artifact inspection for supported engines, including inventory sheet structure, formula contract, dashboard and independent arithmetic; actual Excel recalculation, client-specific acceptance and final delivery remain manual evidence review.","test,verify,quality"],
