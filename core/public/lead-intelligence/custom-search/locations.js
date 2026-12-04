@@ -179,7 +179,14 @@ export function initializeLocationPicker(normalize) {
 
   status.textContent = 'Loading the city index…';
   const ready = Promise.all([
-    read('cities.json.gz', response => new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json()),
+    read('cities-index.bin', async response => {
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const json = bytes[0] === 31 && bytes[1] === 139
+        ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json()
+        : JSON.parse(new TextDecoder().decode(bytes));
+      if (!Array.isArray(json) || !json.length) throw Error('Invalid city index.');
+      return json;
+    }),
     read('regions.tsv', response => response.text()).catch(() => ''),
     read('included-locations.json', response => response.json()).catch(() => ({})),
   ]).then(([rows, regions, storedAreas]) => {
@@ -198,7 +205,8 @@ export function initializeLocationPicker(normalize) {
     options(country, 'Choose a country', entries);
     status.textContent = '';
     return true;
-  }).catch(() => {
+  }).catch(error => {
+    console.error('City index initialization failed:', error);
     status.textContent = 'The city index is unavailable. You can enter coordinates directly.';
     return false;
   });

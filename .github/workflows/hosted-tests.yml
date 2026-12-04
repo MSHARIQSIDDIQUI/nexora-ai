@@ -41,7 +41,7 @@ jobs:
             check 401 "$URL/lead-intelligence/data/fsa-533.json"
             check 200 -u "owner:$PASS" "$URL/lead-intelligence/data/fsa-533.json"
             python -c 'import json; d=json.load(open("/tmp/nexora-response")); assert len(d["records"])>100 and d["source"]'
-            check 200 -u "owner:$PASS" "$URL/lead-intelligence/custom-search/cities.json.gz"
+            check 200 -u "owner:$PASS" "$URL/lead-intelligence/custom-search/cities-index.bin"
             python -c 'import gzip,json; assert len(json.load(gzip.open("/tmp/nexora-response","rt")))>0'
           fi
           check 401 -u owner:wrong "$URL/"
