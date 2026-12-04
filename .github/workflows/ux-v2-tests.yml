@@ -74,13 +74,14 @@ jobs:
           await guided.getByText('1. Analysis — Recorded',{exact:true}).waitFor();
           await page.locator('.nx-top select').selectOption('Soft Ivory');
           await page.reload();
-          assert.equal(await page.locator('main').getAttribute('data-palette'),'Soft Ivory');
+          await page.locator('main.nx-shell[data-palette="Soft Ivory"]').waitFor({state:'visible'});
+          assert.equal(await page.locator('main.nx-shell').getAttribute('data-palette'),'Soft Ivory');
           await page.setViewportSize({width:390,height:844});
           await page.locator('.nx-menu').click();
           await page.locator('.nx-sidebar a[href="#website-studio"]').click();
           await page.locator('#panel-website-studio').waitFor({state:'visible'});
           assert.equal(await page.locator('.nx-sidebar').isVisible(),false);
-          if(process.env.GITHUB_REF_NAME==='nexora-production-rc'){
+          if(['nexora-production-rc','nexora-professional-v1'].includes(process.env.GITHUB_REF_NAME)){
             page.on('pageerror', error=>console.error('Browser error:',error));
             page.on('console', message=>{if(message.type()==='error')console.error(message.text());});
             page.on('requestfailed', request=>console.error('Request failed:',request.url(),request.failure()?.errorText));
