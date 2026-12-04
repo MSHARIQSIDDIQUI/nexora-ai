@@ -231,3 +231,11 @@ test("solution methods exclude old project context, require evidence for operato
  const next=createProject("New task","New scope"),reused=reuseSolution(next,saved);
  assert.equal(reused.request.projectId,next.id);assert.notEqual(reused.request.id,r.id);assert.deepEqual(reused.observations,{});assert.equal(next.reviewed,false);assert.equal(next.approved,false);
 });
+
+import {studioId,studioFromHash,studioHref,studioContext,studioScopes} from "../src/studioNavigator.ts";
+test("studio assistance uses allowlisted identity and redacted user context, not imported evidence",()=>{
+ assert.equal(studioFromHash("#navigator/reporting-studio"),"reporting-studio");assert.equal(studioFromHash("#navigator/__proto__"),undefined);assert.equal(studioId("constructor"),undefined);
+ for(const id of Object.keys(studioScopes))assert.equal(studioFromHash(studioHref(id).slice(1)),id);
+ const c=JSON.parse(studioContext("reporting-studio","Synthetic total mismatch"));assert.match(c.scope,/precision/);assert.equal(c.operatorReportedGoal,"Synthetic total mismatch");assert.match(c.limits,/No actual file/);
+ assert.throws(()=>studioContext("reporting-studio",""),/Describe/);
+});
