@@ -1,5 +1,6 @@
 import {catalog,createProject,parseJobs,type Project,type Job,type Requirement} from "./professionalModel";
 
+import {restoreResearch} from "./professionalResearch";
 const LIMIT=65_000_000;
 async function hash(bytes:Uint8Array){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes).buffer)),v=>v.toString(16).padStart(2,"0")).join("")}
 function encode(bytes:Uint8Array){let s="";for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s)}
@@ -40,5 +41,5 @@ export async function restoreBackup(file:Blob):Promise<Project>{
   return {id:crypto.randomUUID(),text:r.text,status:"Pending",evidence:""};
  });
  // Imported files are untrusted. Preserve bytes but never import approval or test claims.
- return {...restored,jobs,requirements,approved:false,reviewed:false};
+ return {...restored,jobs,requirements,research:restoreResearch(p.research),approved:false,reviewed:false};
 }
