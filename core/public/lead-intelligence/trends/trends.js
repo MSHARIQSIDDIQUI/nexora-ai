@@ -93,6 +93,4 @@ $('audienceFile').addEventListener('change', async event => {
 
 drawAudience();
 
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('../sw.js').catch(() => {});
-}
+// Private hosted workspace: no offline service worker.

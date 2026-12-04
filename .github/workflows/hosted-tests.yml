@@ -1,5 +1,6 @@
 name: Hosted acceptance tests
 on:
+  workflow_dispatch:
   push:
     branches: [nexora-core-v0.1, nexora-production-rc]
     paths: ['Dockerfile', 'core/**', '.github/workflows/hosted-tests.yml']

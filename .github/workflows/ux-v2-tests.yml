@@ -1,5 +1,6 @@
 name: UX V2 acceptance
 on:
+  workflow_dispatch:
   push:
     branches: [nexora-ux-v2, nexora-production-rc]
 permissions:

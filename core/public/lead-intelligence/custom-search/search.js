@@ -213,4 +213,4 @@ $('businessForm').addEventListener('submit', async event => {
 $('export').addEventListener('click', () => downloadLeadCsv('nexora-custom-businesses.csv', records));
 $('exportSaved').addEventListener('click', () => downloadLeadCsv('nexora-saved-leads.csv', shortlist, true));
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
+// Private hosted workspace: no offline service worker.
