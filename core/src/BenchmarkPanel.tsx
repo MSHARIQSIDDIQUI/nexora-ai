@@ -1,16 +1,5 @@
 import {useState} from "react";
-import {canReview,type Project} from "./professionalModel";
-export const benchmarkCategories=["Software development","Website development","Excel and spreadsheets","Power BI and analytics","Accounting systems","SEO services","Lead generation","Market research","Document preparation","Presentations","Graphic design","Video production","Database development","Business automation","AI applications","Business consulting"] as const;
-export type BenchmarkSource={source:string;category:typeof benchmarkCategories[number];recorded:string};
-export function validateBenchmark(value:unknown):BenchmarkSource{
- if(!value||typeof value!=="object")throw Error("Missing benchmark source");
- const b=value as BenchmarkSource;
- if(typeof b.source!=="string"||b.source.length>2048||!benchmarkCategories.includes(b.category))throw Error("Invalid benchmark source or category");
- const u=new URL(b.source);
- if(!["http:","https:"].includes(u.protocol)||!u.hostname||u.username||u.password)throw Error("Enter the genuine public listing URL");
- if(typeof b.recorded!=="string"||!Number.isFinite(Date.parse(b.recorded)))throw Error("Invalid benchmark date");
- return {source:u.href,category:b.category,recorded:b.recorded};
-}
+import {canReview,benchmarkCategories,validateBenchmark,type Project,type BenchmarkSource} from "./professionalModel";
 export function BenchmarkPanel({projects,busy,onCreate}:{projects:Project[];busy:boolean;onCreate:(title:string,brief:string,source:BenchmarkSource)=>void}){
  const [title,T]=useState(""),[source,S]=useState(""),[category,C]=useState<BenchmarkSource["category"]>("Software development"),[brief,B]=useState(""),[message,M]=useState("");
  const cases=projects.filter(p=>p.benchmark),unique=new Map<string,Project>();
