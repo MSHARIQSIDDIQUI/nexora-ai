@@ -213,3 +213,21 @@ test("external tools match device and include explicit cost and limits",()=>{
  assert.equal(ctx.selectedTool.name,"LibreOffice Calc");assert.match(ctx.warning,/not a verified installation/);
  assert.throws(()=>toolContext("Spreadsheet calculation","Android phone","",win.find(t=>t.id==="calc")),/selected device/);
 });
+
+import {makeSolution,encodeSolutions,decodeSolutions,mergeImported,reuseSolution,searchSolutions} from "../src/solutionLibrary.ts";
+test("solution methods exclude old project context, require evidence for operator-tested status and reset on reuse",()=>{
+ const p=createProject("PRIVATE-CLIENT","PRIVATE-BRIEF"),r=navRequest(p,"English","Verify my work",navContext(p));
+ const step={title:"Check arithmetic",why:"Verify",where:"Calc",instructions:["Check value"],copyText:"35",pasteWhere:"Cell",expected:"35",troubleshoot:"Check inputs",verify:"Compare"};
+ const guide={requestId:r.id,route:"external",summary:"Verify stock",gaps:[],prerequisites:[],cost:"Existing tools",steps:[step]};
+ const progress={request:r,guide,index:0,observations:{"0":"PRIVATE-OBSERVATION"}};
+ const opts={title:"Stock check",category:"Spreadsheet",environment:"Calc test fixture",reviewNote:"Observed result 35",tested:true,redactedGuide:JSON.stringify(guide)};
+ assert.throws(()=>makeSolution({...progress,observations:{}},opts),/every step/);
+ assert.throws(()=>makeSolution(progress,{...opts,redactedGuide:JSON.stringify({...guide,summary:"Edited"})}),/Draft/);
+ const saved=makeSolution(progress,opts),raw=encodeSolutions([saved]);assert.equal(saved.status,"Operator tested");
+ assert.ok(!raw.includes("PRIVATE-"));assert.equal(decodeSolutions(raw)[0].title,"Stock check");
+ assert.equal(searchSolutions([saved],"stock","Spreadsheet").length,1);
+ assert.equal(mergeImported([],raw)[0].status,"Draft");
+ assert.equal(mergeImported([saved],raw).length,1);
+ const next=createProject("New task","New scope"),reused=reuseSolution(next,saved);
+ assert.equal(reused.request.projectId,next.id);assert.notEqual(reused.request.id,r.id);assert.deepEqual(reused.observations,{});assert.equal(next.reviewed,false);assert.equal(next.approved,false);
+});
