@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {route,parseJobs,createProject,invalidate,canReview,generate,inspect,reviseJob,repairContext,benchmarkCategories,validateBenchmark} from "../src/professionalModel.ts";
+import {route,parseJobs,createProject,invalidate,canReview,generate,inspect,reviseJob,repairContext,benchmarkCategories,validateBenchmark,importExternal} from "../src/professionalModel.ts";
 
 test("inventory capacity and other job limits",()=>{
  assert.equal(route({id:"a",kind:"inventory",parameter:100}).url,"/v1/inventory/template?capacity=100");
@@ -78,4 +78,19 @@ test("benchmark categories and listing validation",()=>{
  for(const source of ["javascript:alert(1)","file:///tmp/x","https://user:pass@example.invalid/","not a URL"])assert.throws(()=>validateBenchmark({...b,source}));
  assert.throws(()=>validateBenchmark({...b,category:"Unknown"}));
  assert.throws(()=>validateBenchmark({...b,recorded:"invalid"}));
+});
+
+test("external import and replacement invalidate review; no engine invocation",async()=>{
+ const p=createProject("External","Review external workbook");
+ p.approved=true;p.reviewed=true;p.requirements=[{id:"r",text:"Verify",status:"Pass",evidence:"old"}];
+ const file=new File([new Uint8Array([80,75,3,4,1])],"client.xlsx");
+ const a=await importExternal(p,file);
+ assert.equal(a.jobs[0].kind,"external_xlsx");assert.equal(a.jobs[0].output.filename,"client.xlsx");
+ assert.equal(a.approved,false);assert.equal(a.requirements[0].status,"Pending");
+ assert.throws(()=>route(a.jobs[0]));assert.throws(()=>parseJobs(JSON.stringify([{id:"x",kind:"external_xlsx"}])));
+ const b=await importExternal(a,new File([new Uint8Array([80,75,3,4,2])],"corrected.xlsx"),a.jobs[0].id);
+ assert.equal(b.revision,a.revision+1);assert.equal(b.jobs[0].id,a.jobs[0].id);assert.equal(b.jobs[0].output.inspection,undefined);
+ assert.equal(a.jobs[0].output.filename,"client.xlsx");
+ await assert.rejects(importExternal(a,new File(["fake"],"bad.xlsx")),/signature/);
+ await assert.rejects(importExternal(a,new File(["%PDF-1.4"],"other.pdf"),a.jobs[0].id),/match/);
 });

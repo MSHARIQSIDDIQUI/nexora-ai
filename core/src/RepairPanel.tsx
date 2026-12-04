@@ -1,5 +1,5 @@
 import {useState,useEffect} from "react";
-import {catalog,download,listRevisions,repairContext,reviseJob,type Project,type RevisionRecord} from "./professionalModel";
+import {catalog,isExternal,download,listRevisions,repairContext,reviseJob,type Project,type RevisionRecord} from "./professionalModel";
 import {exportBackup} from "./professionalBackup";
 
 export function RepairPanel({project,busy,onRepair}:{project:Project;busy:boolean;onRepair:(next:Project)=>void}){
@@ -25,7 +25,7 @@ export function RepairPanel({project,busy,onRepair}:{project:Project;busy:boolea
  {selected.error&&<p role="alert">{selected.error}</p>}
  {selected.output?.inspection?.checks.filter(c=>c.status!=="Pass").map((c,i)=><p key={i}><strong>{c.status}: {c.requirement}</strong> — {c.actual}</p>)}
  {["inventory","financial","invoice"].includes(selected.kind)&&<><label>Corrected {selected.kind==="inventory"?"capacity":selected.kind==="financial"?"year":"currency"}<input value={param} onChange={e=>P(e.target.value)} disabled={busy}/></label><button disabled={busy||!param.trim()} onClick={()=>apply(JSON.stringify([{id:selected.id,kind:selected.kind,parameter:selected.kind==="invoice"?param.trim().toUpperCase():Number(param)}]))}>Save targeted correction</button></>}
- <details><summary>Advanced repair with ChatGPT</summary><button disabled={busy} onClick={()=>void copy()}>Copy observed failure and repair prompt</button> <a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Open ChatGPT ↗</a><label>Corrected single-job response<textarea rows={5} value={raw} onChange={e=>R(e.target.value)} disabled={busy}/></label><button disabled={busy||!raw.trim()} onClick={()=>apply(raw)}>Apply corrected job</button></details>
+ {isExternal(selected.kind)?<p>Replace this imported deliverable under Plan → Import external deliverables. The previous file remains in revision history.</p>:<details><summary>Advanced repair with ChatGPT</summary><button disabled={busy} onClick={()=>void copy()}>Copy observed failure and repair prompt</button> <a href="https://chatgpt.com/" target="_blank" rel="noreferrer">Open ChatGPT ↗</a><label>Corrected single-job response<textarea rows={5} value={raw} onChange={e=>R(e.target.value)} disabled={busy}/></label><button disabled={busy||!raw.trim()} onClick={()=>apply(raw)}>Apply corrected job</button></details>}
  <p className="pro-muted">After approval, Build generates only missing or failed jobs. Verify inspects the files again. Existing unaffected files are retained.</p></>}
  {msg&&<p role="status">{msg}</p>}
  <h3>Previous revisions</h3><p className="pro-muted">Revisions are stored on this device, including prior files and evidence. Export each archived revision separately; the current project backup does not include historical copies. Keep private backups.</p>

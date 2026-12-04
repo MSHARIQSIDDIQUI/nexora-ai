@@ -1,4 +1,4 @@
-import {canReview,catalog,type Project} from "./professionalModel";
+import {canReview,catalog,isExternal,safeExternalName,type Project} from "./professionalModel";
 
 /** Stored ZIP, bounded to the supported project size. No external service. */
 export async function deliveryZip(p:Project):Promise<Blob>{
@@ -9,7 +9,7 @@ export async function deliveryZip(p:Project):Promise<Blob>{
   const bytes=new Uint8Array(await o.blob.arrayBuffer());
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes.buffer)),v=>v.toString(16).padStart(2,"0")).join("");
   if(hash!==o.inspection!.sha256)throw Error("File changed after verification: "+j.id);
-  entries.push({name:String(i+1).padStart(2,"0")+"-"+catalog[j.kind].label.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"."+catalog[j.kind].ext,bytes});
+  entries.push({name:String(i+1).padStart(2,"0")+"-"+(isExternal(j.kind)?safeExternalName(o.filename,catalog[j.kind].ext):catalog[j.kind].label.toLowerCase().replace(/[^a-z0-9]+/g,"-")+"."+catalog[j.kind].ext),bytes});
  }
  const manifest={format:"nexora-client-delivery-v1",files:entries.map((e,i)=>({name:e.name,bytes:e.bytes.length,sha256:p.jobs[i].output!.inspection!.sha256})),note:"Files reviewed by the project operator. This manifest does not certify independent testing."};
  entries.push({name:"delivery-manifest.json",bytes:new TextEncoder().encode(JSON.stringify(manifest,null,2))});

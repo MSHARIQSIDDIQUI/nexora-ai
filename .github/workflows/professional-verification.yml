@@ -1,7 +1,7 @@
 name: Professional integration verification
 on:
   push:
-    branches: [nexora-professional-v1]
+    branches: [nexora-professional-v1, fix/external-deliverables]
   workflow_dispatch:
 permissions:
   contents: read

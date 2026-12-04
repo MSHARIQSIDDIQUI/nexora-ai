@@ -16,7 +16,7 @@ from urllib.parse import urlsplit, unquote
 import posixpath
 from html.parser import HTMLParser
 
-KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo","source"}
+KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo","source","external_xlsx","external_docx","external_pdf","external_zip"}
 
 def inspect_artifact(kind, parameter, encoded):
     if kind not in KINDS:
@@ -39,7 +39,7 @@ def inspect_artifact(kind, parameter, encoded):
     archive = None
     names = set()
     try:
-        if kind in {"inventory","financial","invoice","website","multipage","docx","source"}:
+        if kind in {"inventory","financial","invoice","website","multipage","docx","source","external_xlsx","external_docx","external_zip"}:
             with zipfile.ZipFile(io.BytesIO(data)) as z:
                 entries=z.infolist()
                 if len(entries)>500 or sum(x.file_size for x in entries)>24_000_000:
@@ -51,10 +51,12 @@ def inspect_artifact(kind, parameter, encoded):
                     raise ValueError("Duplicate archive member")
                 if any(stat.S_ISLNK(x.external_attr >> 16) or re.match(r"^[A-Za-z]:", x.filename) or "\\" in x.filename for x in entries):
                     raise ValueError("Unsafe archive member type or path")
-                if kind in {"inventory","financial","invoice","docx"} and any("vbaproject" in n.lower() or n.lower().startswith(("xl/embeddings/","word/embeddings/","xl/activex/","word/activex/")) for n in names):
+                if kind in {"inventory","financial","invoice","docx","external_xlsx","external_docx"} and any("vbaproject" in n.lower() or n.lower().startswith(("xl/embeddings/","word/embeddings/","xl/activex/","word/activex/")) for n in names):
                     raise ValueError("Unexpected active or embedded Office content")
                 check("Archive integrity",z.testzip() is None,f"{len(entries)} ZIP entries read and CRC checked")
-            if kind=="source":
+            if kind=="external_zip":
+                blocked("Archive contents and functionality","Archive paths and CRC were inspected; files were not extracted or executed. Review contents and test in an isolated environment.")
+            elif kind=="source":
                 with zipfile.ZipFile(io.BytesIO(data)) as z:
                     from source_bundle import SourceBundle, package_source
                     files=[{"path":n,"content":z.read(n).decode("utf-8")} for n in z.namelist()]
@@ -62,11 +64,11 @@ def inspect_artifact(kind, parameter, encoded):
                     check("Source bundle structure",True,f"{len(files)} UTF-8 files validated against source path and size rules")
                     check("Development instructions",any(n.lower()=="readme.md" for n in names),"README.md is required for custom project delivery")
                 blocked("Custom application execution and security","Run reviewed source in a disposable external environment. Verify dependencies, functional tests and client requirements; source was not executed.")
-            elif kind=="docx":
+            elif kind in {"docx","external_docx"}:
                 check("Word document structure",{"word/document.xml","[Content_Types].xml"}<=names,"Required document parts checked")
                 doc=Document(io.BytesIO(data))
                 paragraphs=[p.text for p in doc.paragraphs if p.text.strip()]
-                check("Readable document content",len(paragraphs)>=3,f"{len(paragraphs)} nonempty paragraphs parsed")
+                check("Readable document content",len(paragraphs)>=3 if kind=="docx" else bool(paragraphs or doc.tables),f"{len(paragraphs)} nonempty paragraphs parsed")
                 blocked("Document content and layout","Review actual document against the brief in a word processor.")
             elif kind in {"website","multipage"}:
                 html=[n for n in names if n.lower().endswith(".html")]
@@ -81,7 +83,10 @@ def inspect_artifact(kind, parameter, encoded):
                 w=load_workbook(io.BytesIO(data),read_only=True,data_only=False,keep_links=False)
                 try:
                     check("Workbook opens",True,"Sheets: "+", ".join(w.sheetnames))
-                    if kind=="inventory":
+                    if kind=="external_xlsx":
+                        check("Workbook contains worksheets",bool(w.sheetnames),f"{len(w.sheetnames)} worksheets parsed; not a native template contract")
+                        blocked("Workbook calculation and client functionality","Open in a trusted spreadsheet environment; verify formulas, recalculation, external links, input validation and client requirements. No formulas executed.")
+                    elif kind=="inventory":
                         _inventory_checks(w,names,parameter,check,blocked)
                     elif kind=="financial":
                         required={"Transactions","Budget","Monthly Report","Instructions"}
@@ -103,7 +108,7 @@ def inspect_artifact(kind, parameter, encoded):
                         blocked("Invoice calculation accuracy","Excel recalculation and client tax/discount rules require review.")
                 finally:
                     w.close()
-        elif kind=="pdf":
+        elif kind in {"pdf","external_pdf"}:
             check("PDF signature and end marker",data.startswith(b"%PDF-") and b"%%EOF" in data[-2048:],"Header and end marker inspected; not a full PDF parser")
             blocked("PDF rendering and content","Open every page and review layout and requirements.")
         elif kind=="sql":

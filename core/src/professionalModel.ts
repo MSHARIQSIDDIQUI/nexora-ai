@@ -4,6 +4,10 @@ import {parseImportedJson} from "./jsonImport";
  * to one project and one revision. No model is called, no arbitrary code is run.
  */
 export const catalog = {
+  external_xlsx:{label:"Imported Excel workbook",url:"",ext:"xlsx",mime:"spreadsheetml",limit:"Structural inspection only; independent calculation and client acceptance required."},
+  external_docx:{label:"Imported Word document",url:"",ext:"docx",mime:"wordprocessingml",limit:"Structural inspection; content and layout require human review."},
+  external_pdf:{label:"Imported PDF",url:"",ext:"pdf",mime:"application/pdf",limit:"Header/end marker check; page rendering and content require human review."},
+  external_zip:{label:"Imported ZIP archive",url:"",ext:"zip",mime:"application/zip",limit:"Bounded archive inspection; never extracts or executes source code."},
   inventory:{label:"Inventory workbook",url:"/v1/inventory/template",ext:"xlsx",mime:"spreadsheetml",limit:"1–500 products, 2,000 transaction rows; current-unit-cost valuation. Excel recalculation required."},
   financial:{label:"Financial workbook",url:"/v1/financial/template",ext:"xlsx",mime:"spreadsheetml",limit:"Cash-flow management template; not audited financial statements."},
   invoice:{label:"Invoice workbook",url:"/v1/invoice/template",ext:"xlsx",mime:"spreadsheetml",limit:"20 line items; local tax rules require review."},
@@ -17,6 +21,17 @@ export const catalog = {
   seo:{label:"SEO HTML audit",url:"/v1/seo/audit",ext:"json",mime:"application/json",limit:"Supplied HTML only; no live search rankings or crawl."}
 } as const;
 export type Kind=keyof typeof catalog;
+export function isExternal(kind:Kind){return kind.startsWith("external_")}
+export function safeExternalName(name:string,ext:string){const safe=name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-160);if(!safe||!safe.toLowerCase().endsWith("."+ext)||safe.startsWith("."))throw Error("Invalid imported filename");return safe;}
+export async function importExternal(p:Project,file:File,replaceId?:string):Promise<Project>{
+ const ext=file.name.split(".").pop()?.toLowerCase();if(!ext||!["xlsx","docx","pdf","zip"].includes(ext))throw Error("Choose XLSX, DOCX, PDF or ZIP");
+ const kind=("external_"+ext) as Kind;if(file.size<1||file.size>4_000_000)throw Error("File must be between 1 byte and 4 MB");
+ const old=replaceId?p.jobs.find(j=>j.id===replaceId):undefined;if(replaceId&&(!old||old.kind!==kind||!isExternal(old.kind)))throw Error("Replacement must match the imported file type");
+ if(!replaceId&&p.jobs.length>=10)throw Error("Maximum ten files/jobs per revision");
+ const bytes=new Uint8Array(await file.arrayBuffer());if(ext==="pdf"?new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-":bytes.slice(0,4).join(",")!=="80,75,3,4")throw Error("File signature does not match its extension");
+ const job:Job={id:old?.id??crypto.randomUUID(),kind,output:{blob:new Blob([bytes.buffer]),filename:safeExternalName(file.name,ext),created:new Date().toISOString()}};
+ return {...p,revision:p.revision+1,approved:false,reviewed:false,jobs:replaceId?p.jobs.map(j=>j.id===replaceId?job:j):[...p.jobs,job],requirements:p.requirements.map(r=>({...r,status:"Pending",evidence:""}))};
+}
 export type Spec={id:string;kind:Kind;parameter?:number|string;payload?:Record<string,unknown>};
 export type Check={requirement:string;status:"Pass"|"Fail"|"Blocked";actual:string};
 export type Inspection={kind:Kind;sha256:string;bytes:number;checks:Check[];method:string};
@@ -55,6 +70,7 @@ export function createProject(title:string,brief:string):Project{
 }
 export function route(spec:Spec):{url:string;init?:RequestInit}{
  if(!Object.prototype.hasOwnProperty.call(catalog,spec.kind))throw Error("Unsupported engine");
+ if(isExternal(spec.kind))throw Error("Imported files require a human-selected file, not an engine job");
  const base=catalog[spec.kind].url,p=spec.parameter;
  if(spec.kind==="inventory"||spec.kind==="financial"||spec.kind==="invoice"){
    const n=spec.kind==="inventory"?"capacity":spec.kind==="financial"?"year":"currency";
@@ -76,7 +92,7 @@ export function parseJobs(raw:string):Spec[]{
   const spec:Spec={id:j.id,kind:j.kind,parameter:j.parameter,payload:j.payload};route(spec);seen.add(spec.id);return spec;
  });
 }
-export function invalidate(p:Project):Project{return {...p,revision:p.revision+1,approved:false,reviewed:false,jobs:p.jobs.map(({output,error,...spec})=>spec),requirements:p.requirements.map(r=>({...r,status:"Pending",evidence:""}))}}
+export function invalidate(p:Project):Project{return {...p,revision:p.revision+1,approved:false,reviewed:false,jobs:p.jobs.map(({output,error,...spec})=>isExternal(spec.kind)&&output?{...spec,output:{...output,inspection:undefined,blockedEvidence:undefined}}:spec),requirements:p.requirements.map(r=>({...r,status:"Pending",evidence:""}))}}
 export function canReview(p:Project):boolean{
  return p.approved&&p.jobs.length>0&&p.jobs.every(j=>!!j.output?.inspection&&!j.error&&j.output.inspection.checks.every((c,i)=>c.status==="Pass"||(c.status==="Blocked"&&!!j.output?.blockedEvidence?.[String(i)]?.trim())))&&p.requirements.length>0&&p.requirements.every(r=>r.status==="Pass"&&r.evidence.trim().length>0);
 }
@@ -98,7 +114,7 @@ export async function listRevisions(projectId:string):Promise<RevisionRecord[]>{
  const d=await db();try{return await new Promise((resolve,reject)=>{const tx=d.transaction("revisions","readonly"),r=tx.objectStore("revisions").index("projectId").getAll(projectId);r.onsuccess=()=>resolve((r.result as RevisionRecord[]).sort((a,b)=>b.version-a.version));r.onerror=()=>reject(r.error)})}finally{d.close()}
 }
 export function reviseJob(p:Project,id:string,raw:string):Project{
- const old=p.jobs.find(j=>j.id===id);if(!old)throw Error("Unknown job");
+ const old=p.jobs.find(j=>j.id===id);if(!old)throw Error("Unknown job");if(isExternal(old.kind))throw Error("Replace an imported file using the file picker");
  const jobs=parseJobs(raw);if(jobs.length!==1||jobs[0].id!==id||jobs[0].kind!==old.kind)throw Error("Repair must contain exactly one job with the same ID and engine type");
  return {...p,revision:p.revision+1,approved:false,reviewed:false,jobs:p.jobs.map(j=>j.id===id?jobs[0]:j),requirements:p.requirements.map(r=>({...r,status:"Pending",evidence:""}))};
 }
