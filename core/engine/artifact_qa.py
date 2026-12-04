@@ -154,6 +154,13 @@ def inspect_artifact(kind, parameter, encoded):
         check("Artifact inspection completed",False,"Inspection rejected or failed: "+type(exc).__name__)
     return result()
 
+def _has_chart_part(names):
+    # Excel libraries place chart XML in either of these package locations.
+    return any(n.endswith(".xml") and
+               (n.startswith("xl/charts/chart") or n.startswith("xl/drawings/charts/chart"))
+               for n in names)
+
+
 def _inventory_checks(w,names,capacity,check,blocked):
     ok={"Inventory","Transactions","Instructions","Dashboard"}<=set(w.sheetnames)
     check("Inventory sheets",ok,"Master, transaction, dashboard and instructions sheets inspected")
@@ -248,7 +255,7 @@ def _inventory_checks(w,names,capacity,check,blocked):
 
     d=list(w["Dashboard"].iter_rows(min_row=2,max_row=8,max_col=2,values_only=True))
     formulas=[f'=COUNTA(Inventory!A2:A{end})',f'=SUM(Inventory!G2:G{end})',f'=SUM(Inventory!J2:J{end})',f'=COUNTIF(Inventory!H2:H{end},"REORDER")',f'=COUNTIF(Inventory!H2:H{end},"NEGATIVE STOCK")',f'=COUNTIF(Inventory!H2:H{end},"DUPLICATE SKU")',f'=COUNTIF(Inventory!K2:K{end},"MISSING COST")']
-    dashboard_ok=len(d)==7 and [row[1] for row in d]==formulas and any(n.startswith("xl/charts/chart") and n.endswith(".xml") for n in names)
+    dashboard_ok=len(d)==7 and [row[1] for row in d]==formulas and _has_chart_part(names)
     check("Dashboard formulas and chart",dashboard_ok,"Seven summary formulas compared; chart part inspected")
 
     if formula_contract and dashboard_ok and tx_contract_ok:
