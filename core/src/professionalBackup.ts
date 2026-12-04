@@ -1,7 +1,7 @@
 import {catalog,createProject,parseJobs,type Project,type Job,type Requirement} from "./professionalModel";
 
 const LIMIT=65_000_000;
-async function hash(bytes:Uint8Array){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("")}
+async function hash(bytes:Uint8Array){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new Uint8Array(bytes).buffer)),v=>v.toString(16).padStart(2,"0")).join("")}
 function encode(bytes:Uint8Array){let s="";for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s)}
 function decode(s:unknown){if(typeof s!=="string"||s.length>5_333_336||!/^[A-Za-z0-9+/]*={0,2}$/.test(s))throw Error("Invalid backup artifact encoding");const bytes=Uint8Array.from(atob(s),c=>c.charCodeAt(0));if(!bytes.length||bytes.length>4_000_000)throw Error("Invalid backup artifact size");return bytes}
 export async function exportBackup(project:Project):Promise<Blob>{
@@ -29,7 +29,7 @@ export async function restoreBackup(file:Blob):Promise<Project>{
   if(!old){jobs.push(spec);continue}
   const bytes=decode(old.content);
   if(await hash(bytes)!==old.sha256)throw Error("Backup file checksum mismatch: "+spec.id);
-  const c=catalog[spec.kind],blob=new Blob([bytes]);
+  const c=catalog[spec.kind],blob=new Blob([new Uint8Array(bytes).buffer]);
   if(["xlsx","docx","zip"].includes(c.ext)&&Array.from(bytes.subarray(0,4)).join(",")!=="80,75,3,4")throw Error("Invalid restored archive");
   if(c.ext==="pdf"&&await blob.slice(0,5).text()!=="%PDF-")throw Error("Invalid restored PDF");
   if(c.ext==="json")JSON.parse(await blob.text());
