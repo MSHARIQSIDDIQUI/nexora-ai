@@ -44,3 +44,15 @@ jobs:
           trap 'kill "$PID" || true' EXIT
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8765/health
           node tests/professional-browser.test.mjs
+      - name: Live external provider pilot (no snapshot substitution)
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[live-pilot]')
+        working-directory: core
+        run: |
+          set -eu
+          export NEXORA_HOST_PASSWORD=$(openssl rand -hex 24)
+          export NEXORA_TEST_HTTP=1
+          (cd engine && python -m uvicorn hosted:app --host 127.0.0.1 --port 8765) &
+          PID=$!
+          trap 'kill "$PID" || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8765/health
+          node tests/professional-live-providers.mjs
