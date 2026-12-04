@@ -159,3 +159,15 @@ test("SEO improvement project starts as a prospect with original evidence and pe
 });
 
 test("journal job uses supplied CSV and no arbitrary execution",()=>{const r=route({id:"j",kind:"journal",payload:{csv:"fixture",currency:"PKR"}});assert.equal(r.url,"/v1/accounting/journal");assert.equal(r.init.method,"POST")});
+
+import {initial as commerceInitial,setItem as commerceItem,setQuantity as commerceQuantity,fingerprint as commerceFingerprint,place as commercePlace,voidOrder as commerceVoid,setPromotion as commercePromotion,applyPromotion as commerceApply} from "../src/commerceModel.ts";
+test("commerce stock, stale quote, promotions and one-time void",()=>{
+ let s=commerceItem(commerceInitial(),{sku:"A",name:"Synthetic item",category:"Test",label:"Standard",price:"10.00",stock:5});
+ assert.throws(()=>commerceItem(s,{...s.items[0],sku:"a"}),/Duplicate/);
+ s=commerceQuantity(s,"A",2);s=commercePromotion(s,"SAVE","fixed","2");s=commerceApply(s,"save");assert.equal(s.options.discount,"2");
+ const key=commerceFingerprint(s),quote={currency:"USD",total:"18.00",payment_status:"not_processed"};
+ assert.throws(()=>commercePlace(commerceQuantity(s,"A",3),key,quote,"success"),/stale/);
+ const failed=commercePlace(s,key,quote,"failure");assert.equal(failed.items[0].stock,5);
+ const done=commercePlace(s,key,quote,"success");assert.equal(done.items[0].stock,3);assert.deepEqual(done.cart,{});
+ const restored=commerceVoid(done,done.orders[0].id);assert.equal(restored.items[0].stock,5);assert.throws(()=>commerceVoid(restored,done.orders[0].id),/once/);
+});
