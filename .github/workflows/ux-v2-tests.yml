@@ -61,6 +61,24 @@ jobs:
           assert.equal(await bridge.getByRole('button',{name:'Copy execution task'}).isEnabled(),false);
           await bridge.getByRole('checkbox',{name:/I reviewed the evidence/}).check();
           assert.equal(await bridge.getByRole('button',{name:'Copy execution task'}).isEnabled(),true);
+          const gapAssessment={requestId,requirements:[
+            {...valid.requirements[0],requirement:'Existing workbook'},
+            {...valid.requirements[0],requirement:'Separate purchase register',disposition:'partial',gap:'Custom register'},
+            {...valid.requirements[0],requirement:'Unknown valuation method',disposition:'unclear',capabilities:[],gap:'Choose valuation'},
+            {...valid.requirements[0],requirement:'Custom extension',disposition:'missing',capabilities:[],gap:'Build extension'}
+          ]};
+          await response.fill(JSON.stringify(gapAssessment));
+          await bridge.getByRole('button',{name:'Validate capability assessment'}).click();
+          await bridge.getByLabel('Capability counts').waitFor();
+          assert.match(await bridge.getByLabel('Capability counts').textContent(), /1 supported.*1 partial.*1 missing.*1 unclear/);
+          assert.equal(await bridge.getByRole('button',{name:'Copy execution task'}).isEnabled(),false);
+          await bridge.getByRole('checkbox',{name:/I reviewed the evidence/}).check();
+          const task=await bridge.getByRole('textbox',{name:'Prepared execution task'}).inputValue();
+          assert.match(task,/custom supplement/);
+          assert.match(task,/do not implement the affected scope until clarified/);
+          assert.equal(await bridge.getByRole('button',{name:'Copy clarification questions task'}).isVisible(),true);
+          assert.equal(await bridge.getByRole('button',{name:'Copy gap resolution and implementation task'}).isVisible(),true);
+          assert.match(prompt,/SKU-linked receipt\/issue rows/);
           await response.fill(JSON.stringify({...valid,requestId:'wrong-request'}));
           await bridge.getByRole('button',{name:'Validate capability assessment'}).click();
           await bridge.getByText('Response belongs to a different assessment request.').waitFor();
