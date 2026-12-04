@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {route,parseJobs,createProject,invalidate,canReview,generate,inspect} from "../src/professionalModel.ts";
+import {route,parseJobs,createProject,invalidate,canReview,generate,inspect,reviseJob,repairContext} from "../src/professionalModel.ts";
 
 test("inventory capacity and other job limits",()=>{
  assert.equal(route({id:"a",kind:"inventory",parameter:100}).url,"/v1/inventory/template?capacity=100");
@@ -46,4 +46,27 @@ test("generation rejects fake ZIP and inspection rejects mismatched hash",async(
   globalThis.fetch=async()=>Response.json({kind:"seo",sha256:hash,bytes:4,method:"fixture",checks:[{requirement:"structure",status:"Pass",actual:"fixture"}]});
   assert.equal((await inspect({id:"a",kind:"seo",payload:{html:"a"}},{blob,filename:"audit.json",created:"now"})).sha256,hash);
  }finally{globalThis.fetch=original}
+});
+
+test("targeted correction preserves unrelated files and clears approvals",()=>{
+ const p=createProject("Repair fixture","Generate two files");
+ const blob=new Blob(["previous"]);
+ p.approved=true;p.reviewed=true;
+ p.jobs=[{id:"a",kind:"inventory",parameter:100,error:"Observed HTTP 422",output:{blob,filename:"old.xlsx",created:"now"}},{id:"b",kind:"invoice",parameter:"PKR",output:{blob,filename:"other.xlsx",created:"now"}}];
+ p.requirements=[{id:"r",text:"Check capacity",status:"Pass",evidence:"old evidence"}];
+ assert.match(repairContext(p,"a"),/Observed HTTP 422/);
+ assert.throws(()=>reviseJob(p,"a",'[{"id":"b","kind":"inventory","parameter":200}]'));
+ assert.throws(()=>reviseJob(p,"a",'[{"id":"a","kind":"invoice","parameter":"PKR"}]'));
+ assert.throws(()=>reviseJob(p,"a",'[{"id":"a","kind":"inventory","parameter":501}]'));
+ const n=reviseJob(p,"a",'[{"id":"a","kind":"inventory","parameter":120}]');
+ assert.equal(n.revision,p.revision+1);
+ assert.equal(n.jobs[0].parameter,120);
+ assert.equal(n.jobs[0].output,undefined);
+ assert.equal(n.jobs[0].error,undefined);
+ assert.equal(n.jobs[1].output.blob,blob);
+ assert.equal(p.jobs[0].output.blob,blob);
+ assert.equal(n.approved,false);
+ assert.equal(n.reviewed,false);
+ assert.equal(n.requirements[0].status,"Pending");
+ assert.equal(canReview(n),false);
 });
