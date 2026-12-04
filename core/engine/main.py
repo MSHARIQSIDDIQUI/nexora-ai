@@ -49,6 +49,19 @@ def invoice(currency: str = "USD"):
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", headers={"Content-Disposition":"attachment; filename=nexora-invoice.xlsx"})
 
+from journal import journal_workbook
+class JournalInput(BaseModel):
+    csv: str = Field(min_length=1,max_length=1000000)
+    currency: str = Field(max_length=3)
+
+@app.post("/v1/accounting/journal")
+def generate_journal(body: JournalInput):
+    try:
+        data=journal_workbook(body.csv,body.currency)
+    except (ValueError, __import__("csv").Error) as exc:
+        raise HTTPException(status_code=422,detail=str(exc)) from None
+    return Response(data,media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",headers={"Content-Disposition":"attachment; filename=nexora-journal.xlsx"})
+
 from documents import document_template
 
 class DocumentSection(BaseModel):

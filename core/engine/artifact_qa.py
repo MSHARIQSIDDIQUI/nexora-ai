@@ -16,7 +16,7 @@ from urllib.parse import urlsplit, unquote
 import posixpath
 from html.parser import HTMLParser
 
-KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo","source","external_xlsx","external_docx","external_pdf","external_zip","external_csv","external_json","external_pptx"}
+KINDS = {"journal","inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo","source","external_xlsx","external_docx","external_pdf","external_zip","external_csv","external_json","external_pptx"}
 
 def inspect_artifact(kind, parameter, encoded):
     if kind not in KINDS:
@@ -39,7 +39,7 @@ def inspect_artifact(kind, parameter, encoded):
     archive = None
     names = set()
     try:
-        if kind in {"inventory","financial","invoice","website","multipage","docx","source","external_xlsx","external_docx","external_zip","external_pptx"}:
+        if kind in {"journal","inventory","financial","invoice","website","multipage","docx","source","external_xlsx","external_docx","external_zip","external_pptx"}:
             with zipfile.ZipFile(io.BytesIO(data)) as z:
                 entries=z.infolist()
                 if len(entries)>500 or sum(x.file_size for x in entries)>24_000_000:
@@ -51,7 +51,7 @@ def inspect_artifact(kind, parameter, encoded):
                     raise ValueError("Duplicate archive member")
                 if any(stat.S_ISLNK(x.external_attr >> 16) or re.match(r"^[A-Za-z]:", x.filename) or "\\" in x.filename for x in entries):
                     raise ValueError("Unsafe archive member type or path")
-                if kind in {"inventory","financial","invoice","docx","external_xlsx","external_docx"} and any("vbaproject" in n.lower() or n.lower().startswith(("xl/embeddings/","word/embeddings/","xl/activex/","word/activex/")) for n in names):
+                if kind in {"journal","inventory","financial","invoice","docx","external_xlsx","external_docx"} and any("vbaproject" in n.lower() or n.lower().startswith(("xl/embeddings/","word/embeddings/","xl/activex/","word/activex/")) for n in names):
                     raise ValueError("Unexpected active or embedded Office content")
                 check("Archive integrity",z.testzip() is None,f"{len(entries)} ZIP entries read and CRC checked")
             if kind=="external_pptx":
@@ -102,6 +102,9 @@ def inspect_artifact(kind, parameter, encoded):
                         from external_checks import workbook_checks
                         workbook_checks(data,names,check,blocked)
                         blocked("Workbook calculation and client functionality","Open in a trusted spreadsheet environment; verify formulas, recalculation, external links, input validation and client requirements. No formulas executed.")
+                    elif kind=="journal":
+                        from journal import inspect_journal
+                        inspect_journal(w,check,blocked)
                     elif kind=="inventory":
                         _inventory_checks(w,names,parameter,check,blocked)
                     elif kind=="financial":

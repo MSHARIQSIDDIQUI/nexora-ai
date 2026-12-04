@@ -12,6 +12,7 @@ export const catalog = {
   external_pdf:{label:"Imported PDF",url:"",ext:"pdf",mime:"application/pdf",limit:"Bounded PDF parsing, page rendering and text extraction; visual quality and content require human review."},
   external_zip:{label:"Imported ZIP archive",url:"",ext:"zip",mime:"application/zip",limit:"Bounded archive inspection; root index.html triggers website link, asset and markup checks. Source candidates also receive static syntax and manifest checks. Imported scripts are never executed."},
   inventory:{label:"Inventory workbook",url:"/v1/inventory/template",ext:"xlsx",mime:"spreadsheetml",limit:"1–500 products, 2,000 transaction rows; current-unit-cost valuation. Excel recalculation required."},
+  journal:{label:"Journal and trial balance",url:"/v1/accounting/journal",ext:"xlsx",mime:"spreadsheetml",limit:"Supplied single-currency journal CSV; up to 5,000 lines and 500 accounts. Static reconciled totals, not financial statements or bank reconciliation."},
   financial:{label:"Financial workbook",url:"/v1/financial/template",ext:"xlsx",mime:"spreadsheetml",limit:"Cash-flow management template; not audited financial statements."},
   invoice:{label:"Invoice workbook",url:"/v1/invoice/template",ext:"xlsx",mime:"spreadsheetml",limit:"20 line items; local tax rules require review."},
   website:{label:"Single-page website",url:"/v1/website/export",ext:"zip",mime:"application/zip",limit:"Static website; browser and content review required."},

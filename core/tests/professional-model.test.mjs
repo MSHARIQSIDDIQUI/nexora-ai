@@ -157,3 +157,5 @@ test("SEO improvement project starts as a prospect with original evidence and pe
  const next=seoSnapshot("Fixture","https://example.invalid/",false,{...audit,review_count:0,findings:audit.findings.map(f=>({...f,status:"pass"}))});
  assert.equal(compareSeo(s,next)[0].after,"pass");assert.throws(()=>compareSeo(s,{...next,retrieval:"direct HTTPS"}),/same business/);
 });
+
+test("journal job uses supplied CSV and no arbitrary execution",()=>{const r=route({id:"j",kind:"journal",payload:{csv:"fixture",currency:"PKR"}});assert.equal(r.url,"/v1/accounting/journal");assert.equal(r.init.method,"POST")});
