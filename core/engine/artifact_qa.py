@@ -185,11 +185,12 @@ def _inventory_checks(w,names,capacity,check,blocked):
     hardened_match=True
     mismatches=[]
     for r,row in enumerate(rows[1:],2):
+        sku_range="A$2:A$"+str(end)
         native={
             4:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,A{r},Transactions!C$2:C$2001,"Receipt"))',
             5:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,A{r},Transactions!C$2:C$2001,"Issue"))',
             6:f'=IF(A{r}="","",C{r}+E{r}-F{r})',
-            7:f'=IF(A{r}="","",IF(COUNTIF(A$2:A$16145,A{r})>1,"DUPLICATE SKU",IF(G{r}<0,"NEGATIVE STOCK",IF(G{r}<=D{r},"REORDER","OK"))))',
+            7:f'=IF(A{r}="","",IF(COUNTIF({sku_range},A{r})>1,"DUPLICATE SKU",IF(G{r}<0,"NEGATIVE STOCK",IF(G{r}<=D{r},"REORDER","OK"))))',
             9:f'=IF(A{r}="","",G{r}*I{r})',
             10:f'=IF(A{r}="","",IF(ISNUMBER(I{r}),"OK","MISSING COST"))'}
         escaped=f'SUBSTITUTE(SUBSTITUTE(SUBSTITUTE(A{r},"~","~~"),"*","~*"),"?","~?")'
@@ -197,7 +198,7 @@ def _inventory_checks(w,names,capacity,check,blocked):
             4:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,{escaped},Transactions!C$2:C$2001,"Receipt",Transactions!E$2:E$2001,"OK"))',
             5:f'=IF(A{r}="","",SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,{escaped},Transactions!C$2:C$2001,"Issue",Transactions!E$2:E$2001,"OK"))',
             6:f'=IF(A{r}="","",C{r}+E{r}-F{r})',
-            7:f'=IF(A{r}="","",IF(COUNTIF(A$2:A$16145,{escaped})>1,"DUPLICATE SKU",IF(G{r}<0,"NEGATIVE STOCK",IF(G{r}<=D{r},"REORDER","OK"))))',
+            7:f'=IF(A{r}="","",IF(COUNTIF({sku_range},{escaped})>1,"DUPLICATE SKU",IF(G{r}<0,"NEGATIVE STOCK",IF(G{r}<=D{r},"REORDER","OK"))))',
             9:f'=IF(A{r}="","",IF(K{r}="OK",G{r}*I{r},""))',
             10:f'=IF(A{r}="","",IF(ISNUMBER(I{r}),IF(I{r}>=0,"OK","INVALID COST"),"MISSING COST"))'}
         for col in formula_columns:
