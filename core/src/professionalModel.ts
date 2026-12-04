@@ -12,6 +12,7 @@ export const catalog = {
   pdf:{label:"PDF report",url:"/v1/pdf/generate",ext:"pdf",mime:"application/pdf",limit:"Uses supplied content; review every page."},
   sql:{label:"Database schema",url:"/v1/sql/schema",ext:"sql",mime:"text/plain",limit:"Schema generation only; database execution requires review."},
   clean:{label:"CSV data cleaning",url:"/v1/data/clean",ext:"json",mime:"application/json",limit:"Supplied CSV; review source-to-output transformations."},
+  source:{label:"Custom application source",url:"/v1/projects/package",ext:"zip",mime:"application/zip",limit:"Supplied text source files only; no installation, arbitrary execution or automatic security certification."},
   seo:{label:"SEO HTML audit",url:"/v1/seo/audit",ext:"json",mime:"application/json",limit:"Supplied HTML only; no live search rankings or crawl."}
 } as const;
 export type Kind=keyof typeof catalog;
