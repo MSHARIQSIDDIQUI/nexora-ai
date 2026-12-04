@@ -1,6 +1,6 @@
 import {parseImportedJson} from "./jsonImport";
 import {useState,useEffect,useRef,type ReactNode} from "react";
-import {catalog,createProject,listProjects,saveProject,parseJobs,route,invalidate,generate,inspect,download,report,canReview,isExternal,importExternal,type Project,type Kind,type Spec,type Requirement} from "./professionalModel";
+import {catalog,createProject,listProjects,listRevisions,recoverVerification,saveProject,parseJobs,route,invalidate,generate,inspect,download,report,canReview,isExternal,importExternal,type Project,type Kind,type Spec,type Requirement} from "./professionalModel";
 import "./professional.css";
 import {palettes,readPalette,storePalette,toolGroups,type Palette} from "./workspaceNavigation";
 import {HANDOFF_KEY,readHandoff} from "./professionalHandoff";
@@ -46,7 +46,7 @@ export default function Professional(){
  const lock=useRef(false);
  function notice(s:string,bad=false){M(s);X(bad)}
  async function task(fn:()=>Promise<void>){if(lock.current)return;lock.current=true;B(true);notice("");try{await fn()}catch(e){notice(e instanceof Error?e.message:String(e),true)}finally{B(false);lock.current=false}}
- useEffect(()=>{let live=true;listProjects().then(items=>{if(live){L(items);try{const id=sessionStorage.getItem("nexora-open-project-v1");const item=items.find(x=>x.id===id);if(id)sessionStorage.removeItem("nexora-open-project-v1");if(item)open(item)}catch{}}}).catch(e=>{if(live)notice("Local project storage unavailable: "+String(e),true)});return()=>{live=false}},[]);
+ useEffect(()=>{let live=true;listProjects().then(items=>Promise.all(items.map(async item=>recoverVerification(item,await listRevisions(item.id))))).then(items=>{if(live){L(items);try{const id=sessionStorage.getItem("nexora-open-project-v1");const item=items.find(x=>x.id===id);if(id)sessionStorage.removeItem("nexora-open-project-v1");if(item)open(item)}catch{}}}).catch(e=>{if(live)notice("Local project storage unavailable: "+String(e),true)});return()=>{live=false}},[]);
  async function persist(next:Project){const saved=await saveProject(next);P(saved);L(old=>[saved,...old.filter(x=>x.id!==saved.id)]);return saved}
  function open(x:Project){StudioSeed("");ShowNavigator(false);P(x);Title(x.title);Brief(x.brief);Raw("");R("");T("Brief");notice("Project opened. Saved files and evidence restored.")}
  function fresh(){StudioSeed("");ShowNavigator(false);P(null);Title("");Brief("");Raw("");R("");T("Brief");notice("")}

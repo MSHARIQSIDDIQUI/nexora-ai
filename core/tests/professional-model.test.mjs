@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {route,parseJobs,createProject,invalidate,canReview,generate,inspect,reviseJob,repairContext,benchmarkCategories,validateBenchmark,importExternal,fileRepairContext,compareInspection} from "../src/professionalModel.ts";
+import {route,parseJobs,createProject,invalidate,canReview,generate,inspect,reviseJob,repairContext,benchmarkCategories,validateBenchmark,importExternal,fileRepairContext,compareInspection,recoverVerification} from "../src/professionalModel.ts";
 
 test("inventory capacity and other job limits",()=>{
  assert.equal(route({id:"a",kind:"inventory",parameter:100}).url,"/v1/inventory/template?capacity=100");
@@ -238,4 +238,33 @@ test("studio assistance uses allowlisted identity and redacted user context, not
  for(const id of Object.keys(studioScopes))assert.equal(studioFromHash(studioHref(id).slice(1)),id);
  const c=JSON.parse(studioContext("reporting-studio","Synthetic total mismatch"));assert.match(c.scope,/precision/);assert.equal(c.operatorReportedGoal,"Synthetic total mismatch");assert.match(c.limits,/No actual file/);
  assert.throws(()=>studioContext("reporting-studio",""),/Describe/);
+});
+
+test("repaired native workbook repeats original and generic validators; missing regression cannot pass",async()=>{
+ const p=createProject("Inventory","100 products");
+ const blob=new Blob([new Uint8Array([80,75,3,4,1])]);
+ const oldCheck={requirement:"Inventory sheets",status:"Pass",actual:"fixture"};
+ p.jobs=[{id:"a",kind:"inventory",parameter:100,output:{blob,filename:"old.xlsx",created:"now",inspection:{kind:"inventory",sha256:"0".repeat(64),bytes:5,method:"fixture",checks:[oldCheck,{requirement:"Historical test",status:"Pass",actual:"fixture"}]}}}];
+ const n=await importExternal(p,new File([new Uint8Array([80,75,3,4,2])],"fixed.xlsx"),"a");
+ const j=n.jobs[0];
+ assert.equal(j.kind,"external_xlsx");assert.deepEqual(j.verification.native,{kind:"inventory",parameter:100});
+ assert.equal(j.output.inspection,undefined);
+ const legacy={...n,jobs:[{...j,verification:undefined}]};
+ const migrated=recoverVerification(legacy,[{project:p}]);
+ assert.deepEqual(migrated.jobs[0].verification,j.verification);
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await j.output.blob.arrayBuffer())),v=>v.toString(16).padStart(2,"0")).join("");
+ const original=globalThis.fetch,requests=[];
+ try{
+  globalThis.fetch=async(_url,init)=>{const body=JSON.parse(init.body);requests.push(body);return Response.json({kind:body.kind,sha256:hash,bytes:5,method:"fixture",checks:body.kind==="inventory"?[oldCheck]:[{requirement:"Workbook structure inventory",status:"Pass",actual:"fixture"}]})};
+  const result=await inspect(j,j.output);
+  assert.deepEqual(requests.map(x=>[x.kind,x.parameter]),[["external_xlsx",undefined],["inventory",100]]);
+  assert.equal(requests[0].content_base64,requests[1].content_base64);
+  assert.equal(result.checks.find(c=>c.requirement==="Inventory sheets").status,"Pass");
+  assert.equal(result.checks.find(c=>c.requirement==="Historical test").status,"Fail");
+  j.output.inspection=result;n.approved=true;n.requirements=[{id:"r",text:"inventory",status:"Pass",evidence:"fixture"}];
+  assert.equal(canReview(n),false);
+  const n2=await importExternal(n,new File([new Uint8Array([80,75,3,4,3])],"fixed2.xlsx"),"a");
+  assert.equal(n2.jobs[0].verification.native.parameter,100);
+  assert.ok(n2.jobs[0].verification.required.includes("Historical test"));
+ }finally{globalThis.fetch=original}
 });

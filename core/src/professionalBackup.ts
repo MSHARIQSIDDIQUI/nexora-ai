@@ -1,4 +1,4 @@
-import {catalog,createProject,parseJobs,isExternal,safeExternalName,validateBenchmark,validateClient,type Project,type Job,type Spec,type Requirement} from "./professionalModel";
+import {catalog,createProject,parseJobs,isExternal,safeExternalName,validateBenchmark,validateClient,validateVerification,type Project,type Job,type Spec,type Requirement} from "./professionalModel";
 
 import {restoreResearch} from "./professionalResearch";
 const LIMIT=65_000_000;
@@ -36,7 +36,7 @@ export async function restoreBackup(file:Blob):Promise<Project>{
   if(c.ext==="pdf"&&await blob.slice(0,5).text()!=="%PDF-")throw Error("Invalid restored PDF");
   if(c.ext==="json"&&!isExternal(spec.kind))JSON.parse(await blob.text());
   if(isExternal(spec.kind)&&["csv","json"].includes(c.ext))new TextDecoder("utf-8",{fatal:true}).decode(bytes);
-  jobs.push({...spec,output:{blob,filename:isExternal(spec.kind)?safeExternalName(String(old.filename),c.ext):"nexora-"+spec.kind+"."+c.ext,created:new Date().toISOString()}});
+  jobs.push({...spec,verification:validateVerification(p.jobs[i].verification,spec.kind),output:{blob,filename:isExternal(spec.kind)?safeExternalName(String(old.filename),c.ext):"nexora-"+spec.kind+"."+c.ext,created:new Date().toISOString()}});
  }
  const requirements:Requirement[]=p.requirements.map((r:Requirement)=>{
   if(!r||typeof r.text!=="string"||!r.text.trim()||r.text.length>2000)throw Error("Invalid requirement in backup");
