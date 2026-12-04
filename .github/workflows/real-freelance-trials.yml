@@ -32,3 +32,5 @@ jobs:
           curl --retry 15 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8765/health
           python tests/real-freelance-trials.py
           node --experimental-strip-types tests/real-freelance-automation.mjs
+          python tests/weakness-probes.py
+          node --experimental-strip-types tests/weakness-automation.mjs
