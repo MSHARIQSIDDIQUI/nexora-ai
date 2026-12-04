@@ -144,3 +144,16 @@ test("project opportunities preserve provenance, sum exact amounts by currency a
  const x=pipeline([p,q,r,s],"2026-01-02");assert.deepEqual(x.totals,[{currency:"PKR",value:"250.50"},{currency:"USD",value:"0.30"}]);assert.equal(x.due.length,1);assert.equal(x.due[0].project.id,p.id);
  assert.equal(p.client.lead.provider,"FSA");const payload=quotationPayload(p,"Synthetic scope","Test terms");assert.match(payload.sections[2].body,/USD 0.10/);assert.ok(!JSON.stringify(payload).includes("ratings.food.gov.uk"));
 });
+
+import {seoSnapshot,compareSeo,seoProject} from "../src/seoProject.ts";
+test("SEO improvement project starts as a prospect with original evidence and pending requirements",async()=>{
+ const names=Array.from({length:12},(_,i)=>"Check "+i);
+ const audit={scope:"Static fixture",review_count:1,findings:names.map((check,i)=>({check,status:i===0?"review":"pass",evidence:"Observed fixture "+i,recommendation:i===0?"Correct fixture":""}))};
+ const s=seoSnapshot("Fixture","https://example.invalid/",false,audit);
+ const p=await seoProject(s,["Check 0"]);
+ assert.equal(p.client.stage,"Prospect");assert.equal(p.approved,false);assert.equal(p.requirements[0].status,"Pending");assert.equal(p.jobs[0].kind,"external_json");assert.equal(p.jobs[0].output.inspection,undefined);
+ assert.match(await p.jobs[0].output.blob.text(),/Observed fixture 0/);
+ await assert.rejects(seoProject(s,["Check 1"]),/Select only/);
+ const next=seoSnapshot("Fixture","https://example.invalid/",false,{...audit,review_count:0,findings:audit.findings.map(f=>({...f,status:"pass"}))});
+ assert.equal(compareSeo(s,next)[0].after,"pass");assert.throws(()=>compareSeo(s,{...next,retrieval:"direct HTTPS"}),/same business/);
+});
