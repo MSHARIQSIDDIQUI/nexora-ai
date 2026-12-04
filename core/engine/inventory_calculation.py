@@ -9,7 +9,7 @@ from openpyxl.formula.tokenizer import Tokenizer
 from openpyxl.utils.cell import column_index_from_string, get_column_letter
 
 OPS = {"=": 1, "<": 1, ">": 1, "<=": 1, ">=": 1, "+": 2, "-": 2, "*": 3}
-ARITY = {"IF": 3, "SUMIFS": 5, "COUNTIF": 2, "COUNTA": 1, "SUM": 1, "ISNUMBER": 1}
+ARITY = {"IF": 3, "SUMIFS": 5, "COUNTIF": 2, "COUNTA": 1, "SUM": 1, "ISNUMBER": 1, "SUBSTITUTE": 3}
 
 def parse(formula):
     tokens = Tokenizer(formula).items
@@ -39,12 +39,22 @@ def parse(formula):
             if name not in ARITY:
                 raise ValueError("Unsupported function")
             args = []
-            for index in range(ARITY[name]):
-                if index:
-                    sep = take()
-                    if (sep.type, sep.subtype) != ("SEP", "ARG"):
-                        raise ValueError("Invalid argument")
-                args.append(expr())
+            if name == "SUMIFS":
+                while i < len(tokens) and not (tokens[i].type == "FUNC" and tokens[i].subtype == "CLOSE"):
+                    if args:
+                        sep = take()
+                        if (sep.type, sep.subtype) != ("SEP", "ARG"):
+                            raise ValueError("Invalid argument")
+                    args.append(expr())
+                if len(args) < 3 or len(args) % 2 != 1:
+                    raise ValueError("SUMIFS requires a sum range and criteria pairs")
+            else:
+                for index in range(ARITY[name]):
+                    if index:
+                        sep = take()
+                        if (sep.type, sep.subtype) != ("SEP", "ARG"):
+                            raise ValueError("Invalid argument")
+                    args.append(expr())
             end = take()
             if (end.type, end.subtype) != ("FUNC", "CLOSE"):
                 raise ValueError("Unclosed function")
@@ -69,6 +79,27 @@ def equal(a, b):
     if isinstance(a, str) and isinstance(b, str):
         return a.casefold() == b.casefold()
     return a == b
+
+def criteria_match(value, criterion):
+    if not isinstance(criterion, str):
+        return equal(value, criterion)
+    text = "" if value is None else str(value)
+    pattern = []
+    i = 0
+    while i < len(criterion):
+        char = criterion[i]
+        if char == "~" and i + 1 < len(criterion) and criterion[i + 1] in "~*?":
+            pattern.append(re.escape(criterion[i + 1]))
+            i += 2
+            continue
+        if char == "*":
+            pattern.append(".*")
+        elif char == "?":
+            pattern.append(".")
+        else:
+            pattern.append(re.escape(char))
+        i += 1
+    return re.fullmatch("".join(pattern), text, flags=re.IGNORECASE | re.DOTALL) is not None
 
 def number(v):
     if v is None or v == "":
@@ -141,18 +172,23 @@ class Evaluator:
             return self.evaluate(args[1] if self.evaluate(args[0], sheet) else args[2], sheet)
         vals = [self.evaluate(arg, sheet) for arg in args]
         if name == "SUMIFS":
-            sums, first, key1, second, key2 = vals
-            if not len(sums) == len(first) == len(second):
+            sums = vals[0]
+            criteria = list(zip(vals[1::2], vals[2::2]))
+            if any(len(values) != len(sums) for values, _ in criteria):
                 raise ValueError("Mismatched ranges")
-            return sum(number(v) for v, a, b in zip(sums, first, second) if equal(a, key1) and equal(b, key2))
+            return sum(number(value) for index, value in enumerate(sums)
+                       if all(criteria_match(values[index], key) for values, key in criteria))
         if name == "COUNTIF":
-            return sum(equal(v, vals[1]) for v in vals[0])
+            return sum(criteria_match(value, vals[1]) for value in vals[0])
         if name == "COUNTA":
             return sum(v != "" for v in vals[0])
         if name == "SUM":
             return sum(number(v) for v in vals[0])
         if name == "ISNUMBER":
             return type(vals[0]) in (int, float)
+        if name == "SUBSTITUTE":
+            value, old, new = vals
+            return str(value).replace(str(old), str(new))
         raise ValueError("Unsupported function")
 
 def inventory_fixture(rows, dashboard, capacity):
@@ -164,6 +200,8 @@ def inventory_fixture(rows, dashboard, capacity):
     for r, row in enumerate(dashboard, 2):
         formulas[("Dashboard", "B" + str(r))] = parse(row[1])
     observations = []
+    hardened = "SUBSTITUTE" in str(rows[1][4])
+    sku = "TEST~*?SKU" if hardened else "TEST-SKU"
     # Three independent scenarios fit even a capacity-one workbook. Test first
     # and last rows to expose wrong ranges; use fresh fixtures each time.
     for row in sorted({2, capacity + 1}):
@@ -172,19 +210,22 @@ def inventory_fixture(rows, dashboard, capacity):
             (50, 45, 5, 500, "REORDER"),
             (0, 1, -1, -100, "NEGATIVE STOCK"),
         ):
-            values = {("Inventory", "A"+str(row)): "TEST-SKU",
+            values = {("Inventory", "A"+str(row)): sku,
                       ("Inventory", "C"+str(row)): 0,
                       ("Inventory", "D"+str(row)): 10,
                       ("Inventory", "I"+str(row)): 100,
-                      ("Transactions", "B2"): "TEST-SKU",
+                      ("Transactions", "B2"): sku,
                       ("Transactions", "C2"): "Receipt",
                       ("Transactions", "D2"): receipts,
-                      ("Transactions", "B2001"): "TEST-SKU",
+                      ("Transactions", "E2"): "OK",
+                      ("Transactions", "B2001"): sku,
                       ("Transactions", "C2001"): "Issue",
                       ("Transactions", "D2001"): issues,
+                      ("Transactions", "E2001"): "OK",
                       ("Transactions", "B3"): "OTHER-SKU",
                       ("Transactions", "C3"): "Receipt",
-                      ("Transactions", "D3"): 999}
+                      ("Transactions", "D3"): 999,
+                      ("Transactions", "E3"): "OK"}
             e = Evaluator(formulas, values)
             actual = tuple(e.cell("Inventory", col+str(row)) for col in ("E","F","G","H","J","K"))
             totals = tuple(e.cell("Dashboard", "B"+str(r)) for r in range(2, 9))
@@ -193,13 +234,22 @@ def inventory_fixture(rows, dashboard, capacity):
             observations.append((actual == expected and totals == expected_totals,
                                  f"row {row}: stock {actual[2]}, value {actual[4]}, alert {actual[3]}, dashboard {totals}"))
     # Duplicate SKU and missing cost checks on independent fixtures.
-    values = {("Inventory","A2"):"DUP",("Inventory","C2"):2,("Inventory","D2"):0}
+    duplicate_sku = "DUP~*?" if hardened else "DUP"
+    values = {("Inventory","A2"):duplicate_sku,("Inventory","C2"):2,("Inventory","D2"):0}
     if capacity >= 2:
-        values.update({("Inventory","A3"):"DUP",("Inventory","C3"):1,("Inventory","D3"):0,("Inventory","I3"):5})
+        values.update({("Inventory","A3"):duplicate_sku,("Inventory","C3"):1,("Inventory","D3"):0,("Inventory","I3"):5})
     e = Evaluator(formulas, values)
     missing = e.cell("Inventory","K2")
     duplicates = e.cell("Dashboard","B7")
     missing_count = e.cell("Dashboard","B8")
     observations.append((missing=="MISSING COST" and missing_count==1 and duplicates==(2 if capacity>=2 else 0),
                          f"missing cost {missing}; dashboard missing {missing_count}, duplicate rows {duplicates}"))
+    if hardened:
+        bad_cost_values = {("Inventory","A2"):"BAD-COST",("Inventory","C2"):3,
+                           ("Inventory","D2"):0,("Inventory","I2"):-5}
+        bad_cost_eval = Evaluator(formulas, bad_cost_values)
+        bad_cost = bad_cost_eval.cell("Inventory","K2")
+        bad_value = bad_cost_eval.cell("Inventory","J2")
+        observations.append((bad_cost=="INVALID COST" and bad_value=="",
+                             f"negative unit cost status {bad_cost}; stock value {bad_value!r}"))
     return observations
