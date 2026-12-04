@@ -8,6 +8,12 @@ import json
 import re
 import zipfile
 from openpyxl import load_workbook
+from docx import Document
+from website_qa import audit_html
+from datetime import datetime
+from urllib.parse import urlsplit, unquote
+import posixpath
+from html.parser import HTMLParser
 
 KINDS = {"inventory","financial","invoice","website","multipage","docx","pdf","sql","clean","seo"}
 
@@ -43,12 +49,16 @@ def inspect_artifact(kind, parameter, encoded):
                 check("Archive integrity",z.testzip() is None,f"{len(entries)} ZIP entries read and CRC checked")
             if kind=="docx":
                 check("Word document structure",{"word/document.xml","[Content_Types].xml"}<=names,"Required document parts checked")
+                doc=Document(io.BytesIO(data))
+                paragraphs=[p.text for p in doc.paragraphs if p.text.strip()]
+                check("Readable document content",len(paragraphs)>=3,f"{len(paragraphs)} nonempty paragraphs parsed")
                 blocked("Document content and layout","Review actual document against the brief in a word processor.")
             elif kind in {"website","multipage"}:
                 html=[n for n in names if n.lower().endswith(".html")]
                 check("Website entry point","index.html" in names,"HTML files: "+", ".join(sorted(html)[:20]))
                 if kind=="multipage":
                     check("Multiple pages",len(html)>=2,f"{len(html)} HTML pages")
+                _website_checks(data,names,html,check,blocked)
                 blocked("Browser functionality and visual layout","Run reviewed website in an isolated browser; verify links, forms, responsive behavior and client requirements.")
             else:
                 if "xl/workbook.xml" not in names:
@@ -64,7 +74,7 @@ def inspect_artifact(kind, parameter, encoded):
                         check("Financial sheets",ok,"Required transaction, budget and reporting sheets inspected")
                         if ok:
                             rows=list(w["Monthly Report"].iter_rows(min_row=2,max_row=14,max_col=6,values_only=True))
-                            check("Financial reporting formulas",len(rows)==13 and all(isinstance(v,str) and v.startswith("=") for row in rows for v in row[1:]),"12 monthly rows and annual totals; formula presence checked")
+                            _financial_checks(rows,parameter,check)
                             check("Financial year",len(rows)>0 and getattr(rows[0][0],"year",None)==parameter,"First reporting month: "+str(rows[0][0]))
                         blocked("Financial calculation accuracy","Excel recalculation and client-specific accounting review required.")
                     else:
@@ -74,8 +84,7 @@ def inspect_artifact(kind, parameter, encoded):
                             sheet=w["Invoice"]
                             check("Requested currency",sheet["B12"].value==parameter,str(sheet["B12"].value))
                             rows=list(sheet.iter_rows(min_row=15,max_row=43,min_col=5,max_col=5,values_only=True))
-                            expected=[*range(15,35),36,38,40,41,43]
-                            check("Invoice formula cells",all(isinstance(rows[r-15][0],str) and rows[r-15][0].startswith("=") for r in expected),"Line amounts, discounts, tax, total and balance formula presence checked")
+                            _invoice_checks(rows,check)
                         blocked("Invoice calculation accuracy","Excel recalculation and client tax/discount rules require review.")
                 finally:
                     w.close()
@@ -95,6 +104,7 @@ def inspect_artifact(kind, parameter, encoded):
                 check("Row accounting",isinstance(obj.get("input_rows"),int) and isinstance(obj.get("output_rows"),int) and obj.get("input_rows")==obj.get("output_rows")+obj.get("duplicates_removed",-1),"Input/output/removed counts compared")
                 blocked("Source data accuracy","Compare against original client CSV and requested transformations.")
             elif kind=="seo":
+                _seo_checks(obj,check)
                 blocked("SEO findings and scope","Review findings against supplied HTML; no live crawl or ranking validation performed.")
     except Exception as exc:
         check("Artifact inspection completed",False,"Inspection rejected or failed: "+type(exc).__name__)
@@ -138,3 +148,61 @@ def _inventory_checks(w,names,capacity,check,blocked):
         observed.append((actual_stock,actual_value,actual_alert)==(stock,value,alert))
     check("Independent arithmetic scenarios (not Excel)",all(observed),"3 reference calculations: 30 units / 3000; 5 / 500 / REORDER; -1 / -100 / NEGATIVE STOCK.")
     blocked("Actual Excel recalculation and interaction","Formula inspection and independent arithmetic are not an Excel execution test. Enter transactions in Excel, recalculate and verify results before delivery.")
+
+
+def _financial_checks(rows,year,check):
+    expected=[]
+    for r in range(2,14):
+        expected.append([f'=SUMIFS(Transactions!D$2:D$2001,Transactions!B$2:B$2001,"{kind}",Transactions!A$2:A$2001,">="&A{r},Transactions!A$2:A$2001,"<"&DATE(YEAR(A{r}),MONTH(A{r})+1,1))' for kind in ("Income","Expense")]+[f"=B{r}-C{r}",f"=Budget!B{r}-Budget!C{r}",f"=D{r}-E{r}"])
+    expected.append([f"=SUM({col}2:{col}13)" for col in "BCDEF"])
+    check("Financial reporting formulas",len(rows)==13 and all(list(row[1:])==exp for row,exp in zip(rows,expected)),"65 monthly and annual formula cells compared to contract")
+    check("Monthly date sequence",type(year) is int and 1900<=year<=2100 and len(rows)>=12 and all(isinstance(row[0],datetime) and (row[0].year,row[0].month,row[0].day)==(year,i,1) for i,row in enumerate(rows[:12],1)),"All twelve reporting months compared")
+
+def _invoice_checks(rows,check):
+    expected={r:f'=IF(OR(C{r}="",D{r}=""),"",ROUND(C{r}*D{r},2))' for r in range(15,35)}
+    expected.update({36:"=SUM(E15:E34)",38:"=ROUND(E36*E37,2)",40:"=ROUND((E36-E38)*E39,2)",41:"=E36-E38+E40",43:"=E41-E42"})
+    check("Invoice formula cells",len(rows)==29 and all(rows[r-15][0]==formula for r,formula in expected.items()),"25 line amount and total formula cells compared to contract")
+
+class _Links(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.targets=[]
+        self.ids=set()
+    def handle_starttag(self,tag,attrs):
+        a=dict(attrs)
+        if a.get("id"): self.ids.add(a["id"])
+        for attr in ("href","src"):
+            if a.get(attr): self.targets.append(a[attr])
+
+def _website_checks(data,names,html,check,blocked):
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        parsed={}
+        failures=[]
+        warnings=[]
+        for name in html:
+            source=z.read(name).decode("utf-8")
+            audit=audit_html(source)
+            failures.extend(name+": "+c["check"] for c in audit["checks"] if c["status"]=="fail")
+            warnings.extend(name+": "+c["check"] for c in audit["checks"] if c["status"]=="warning")
+            p=_Links();p.feed(source);p.close();parsed[name]=p
+        missing=[]
+        for name,p in parsed.items():
+            for link in p.targets:
+                url=urlsplit(link)
+                if url.scheme or url.netloc: continue
+                path=unquote(url.path)
+                target=posixpath.normpath(posixpath.join(posixpath.dirname(name),path)) if path else name
+                if target not in names or (target in parsed and url.fragment and unquote(url.fragment) not in parsed[target].ids):
+                    missing.append(name+": "+link[:100])
+        check("Local website links and assets",not missing,f"{len(missing)} unresolved local targets"+("; "+", ".join(missing[:8]) if missing else ""))
+        check("Static website QA",not failures,f"{len(failures)} hard failures across {len(html)} HTML pages"+("; "+", ".join(failures[:8]) if failures else ""))
+        if warnings: blocked("Static website warnings",", ".join(warnings[:20]))
+
+def _seo_checks(obj,check):
+    if not isinstance(obj,dict):
+        check("SEO report structure",False,"Expected a report object");return
+    findings=obj.get("findings")
+    valid=isinstance(findings,list) and len(findings)==12 and all(isinstance(f,dict) and isinstance(f.get("check"),str) and f.get("status") in ("pass","review") and isinstance(f.get("evidence"),str) and isinstance(f.get("recommendation"),str) for f in findings)
+    check("SEO findings and evidence structure",valid,"Expected twelve evidence-backed static HTML checks")
+    if valid:
+        check("SEO review count",len({f["check"] for f in findings})==12 and obj.get("review_count")==sum(f["status"]=="review" for f in findings),"Unique findings and review count reconciled")
