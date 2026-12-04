@@ -12,6 +12,11 @@ try{
  const started=Date.now();
  await page.goto(base+"/");
  await page.getByRole("heading",{name:"Start with the client brief"}).waitFor();
+ await page.getByLabel("Workspace theme").selectOption("Black and Gold");
+ assert.equal(await page.locator(".professional").getAttribute("data-palette"),"Black and Gold");
+ await page.getByRole("button",{name:"Tools",exact:true}).click();
+ await page.getByRole("link",{name:/Business discovery/}).waitFor();
+ await page.getByRole("button",{name:"Tools",exact:true}).click();
  const initial=await page.evaluate(()=>performance.getEntriesByType("resource").filter(r=>r.name.endsWith(".js")).map(r=>({url:r.name,bytes:r.decodedBodySize})));
  assert.ok(initial.every(r=>!r.url.includes("LegacyWorkspace")),"Legacy tools loaded on initial route");
  console.log("PERFORMANCE initial workspace",JSON.stringify({elapsedMs:Date.now()-started,jsBytes:initial.reduce((a,r)=>a+r.bytes,0),resources:initial}));
@@ -37,7 +42,10 @@ try{
  await page.getByRole("button",{name:"Review delivery →"}).click();
  assert.equal(await page.getByRole("button",{name:"Record final review"}).isEnabled(),false);
  await page.reload();
+ assert.equal(await page.getByLabel("Workspace theme").inputValue(),"Black and Gold");
+ await page.getByLabel("Find project").fill("Inventory QA");
  await page.getByRole("button",{name:/Inventory QA fixture/}).click();
+ await page.getByLabel("Find project").fill("");
  await page.getByRole("button",{name:"3. Build"}).click();
  await page.getByRole("button",{name:"Download draft file"}).waitFor();
  await page.getByRole("button",{name:"4. Verify"}).click();
